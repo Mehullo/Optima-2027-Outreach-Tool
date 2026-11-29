@@ -1,6 +1,6 @@
 {% extends "outreach/base.html" %}
 
-{% block title %}{{ action }} Contact — CNS Outreach{% endblock %}
+{% block title %}{{ action }} Sponsor Contact — Optima Outreach{% endblock %}
 {% block nav_dashboard %}active{% endblock %}
 
 {% block content %}
@@ -68,25 +68,49 @@
             </div>
           </div>
 
-          <!-- Section: Company -->
+          <!-- Section: Industry & Organization -->
           <h6 class="text-uppercase text-muted fw-semibold small mb-3">
-            <i class="bi bi-building me-1"></i>Company
+            <i class="bi bi-building me-1"></i>Company &amp; Sponsorship Context
           </h6>
           <div class="row g-3 mb-4">
-            <div class="col-sm-6">
+            <div class="col-sm-4">
               <label for="{{ form.company_name.id_for_label }}" class="form-label fw-semibold">
-                Company Name <span class="text-danger">*</span>
+                Company / Brand <span class="text-danger">*</span>
               </label>
               {{ form.company_name }}
               {% if form.company_name.errors %}
                 <div class="invalid-feedback d-block">{{ form.company_name.errors.0 }}</div>
               {% endif %}
             </div>
+            <div class="col-sm-4">
+              <label for="{{ form.industry_category.id_for_label }}" class="form-label fw-semibold">
+                Industry Category <span class="text-danger">*</span>
+              </label>
+              {{ form.industry_category }}
+            </div>
+            <div class="col-sm-4">
+              <label for="{{ form.association_type.id_for_label }}" class="form-label fw-semibold">
+                Association Format Hint
+              </label>
+              {{ form.association_type }}
+            </div>
             <div class="col-sm-6">
               <label for="{{ form.industry.id_for_label }}" class="form-label fw-semibold">
-                Industry <span class="text-danger">*</span>
+                Sub-Sector / Domain
               </label>
               {{ form.industry }}
+            </div>
+            <div class="col-sm-6">
+              <label for="{{ form.research_lab.id_for_label }}" class="form-label fw-semibold">
+                Division / Brand Team
+              </label>
+              {{ form.research_lab }}
+            </div>
+            <div class="col-12">
+              <label for="{{ form.recent_papers_or_products.id_for_label }}" class="form-label fw-semibold">
+                Notes / Pitch Context
+              </label>
+              {{ form.recent_papers_or_products }}
             </div>
             <div class="col-sm-6">
               <label for="{{ form.website.id_for_label }}" class="form-label fw-semibold">Website</label>
@@ -138,6 +162,23 @@
               {{ form.status }}
             </div>
           </div>
+
+          {% if client and client.draft_body %}
+          <!-- Section: AI Generated Draft -->
+          <h6 class="text-uppercase text-muted fw-semibold small mb-3">
+            <i class="bi bi-magic me-1"></i>Vertex AI Generated Cold Email Draft
+          </h6>
+          <div class="card optima-card border p-3 mb-4">
+            <div class="mb-2">
+              <span class="fw-bold small text-muted">Subject:</span>
+              <span class="fw-semibold">{{ client.draft_subject }}</span>
+            </div>
+            <div>
+              <span class="fw-bold small text-muted d-block mb-1">Body:</span>
+              <pre class="optima-card p-3 rounded border font-monospace small mb-0 text-wrap" style="white-space: pre-wrap;">{{ client.draft_body }}</pre>
+            </div>
+          </div>
+          {% endif %}
 
           <hr class="my-4" />
 

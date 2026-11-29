@@ -1,0 +1,6 @@
+--
+{{ sender_name|default:"Optima Team" }}
+{{ sender_designation|default:"Core Team | Sponsorship & Marketing" }}
+Optima | Dept. of Industrial & Systems Engineering, IIT Kharagpur
+Email: {{ sender_email|default:"optima@iitkgp.ac.in" }}{% if sender_phone %} | Phone: {{ sender_phone }}{% endif %}
+Website: {{ website|default:"https://optima.org.in/" }}{% if LINKEDIN_URL %} | LinkedIn: {{ LINKEDIN_URL }}{% endif %}

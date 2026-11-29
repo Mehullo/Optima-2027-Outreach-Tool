@@ -1,177 +1,366 @@
 {% extends "outreach/base.html" %}
 
-{% block title %}Dashboard - CNS Outreach{% endblock %}
+{% block title %}Dashboard — Optima Outreach{% endblock %}
 {% block nav_dashboard %}active{% endblock %}
 
 {% block content %}
 
+<!-- Global Sticky Active Task / Campaign Progress Tracker Bar -->
+<div id="activeTaskTrackerBar" class="hidden d-none sticky-top bg-slate-900 text-white px-4 py-3 shadow-lg border-bottom border-slate-700 mb-4 rounded-3" style="z-index: 1045; background-color: #0f172a; color: #ffffff; border-bottom: 1px solid #334155;">
+  <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-3">
+      <div id="trackerSpinner" class="spinner-border spinner-border-sm text-success" role="status" aria-hidden="true"></div>
+      <span id="trackerTitle" class="fw-semibold small text-uppercase" style="letter-spacing: 0.05em;">Active Campaign Outreach</span>
+      <span id="trackerStatusText" class="small" style="color: #cbd5e1;">Initializing queue...</span>
+    </div>
+    <div class="d-flex align-items-center gap-3">
+      <span id="trackerCounterBadge" class="px-2 py-1 rounded font-monospace small" style="background-color: #1e293b; color: #34d399; font-size: 0.78rem;">0 / 0 (0%)</span>
+      <button type="button" id="trackerPauseBtn" onclick="pauseActiveTask()" class="btn btn-sm py-1 px-2 small" style="background-color: #334155; color: #ffffff; border: 1px solid #475569; font-size: 0.75rem;">
+        ⏸ Pause Queue
+      </button>
+    </div>
+  </div>
+  <!-- Progress Bar Track -->
+  <div class="w-100 rounded-pill overflow-hidden" style="height: 8px; background-color: #1e293b;">
+    <div id="trackerProgressBar" style="width: 0%; height: 100%; background-color: #10b981; transition: width 0.3s ease;"></div>
+  </div>
+  <!-- Micro Live Log Ticker -->
+  <div id="trackerMicroLog" class="mt-1 font-monospace text-truncate" style="font-size: 0.75rem; color: #94a3b8;">
+    Ready.
+  </div>
+</div>
+
+<!-- Interrupted Outreach Queue Recovery Banner -->
+{% if stranded_sending_count > 0 %}
+<div id="queueRecoveryBanner" class="p-4 mb-4 rounded-3 shadow-sm d-flex align-items-center justify-content-between flex-wrap gap-3" style="background-color: rgba(255, 107, 0, 0.10); border-left: 4px solid #FF6B00; border-top: 1px solid rgba(255, 107, 0, 0.35); border-right: 1px solid rgba(255, 107, 0, 0.35); border-bottom: 1px solid rgba(255, 107, 0, 0.35);">
+  <div class="d-flex align-items-center gap-3">
+    <span class="fs-3">⚡</span>
+    <div>
+      <h4 class="fw-semibold mb-1" style="color: #FDBA74; font-size: 1.02rem;">
+        Interrupted Outreach Queue Detected (<span id="strandedSendingCountText">{{ stranded_sending_count }}</span> contacts pending)
+      </h4>
+      <p class="small mb-0" style="color: #CBD5E1;">
+        These contacts were queued as "Sending" before the last terminal session closed and have not been emailed yet.
+      </p>
+    </div>
+  </div>
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+    <button type="button" id="resumeQueueBtn" onclick="resumeInterruptedQueue()" class="btn btn-dc-green fw-medium px-3 py-2 rounded-3 shadow-sm">
+      ▶️ Resume Old Queue (<span id="resumeQueueBtnCount">{{ stranded_sending_count }}</span>)
+    </button>
+    <button type="button" id="unlockSendingBtn" onclick="resetSendingToReady()" class="btn btn-outline-dc-green fw-medium px-3 py-2 rounded-3">
+      ↺ Unlock to Draft/Ready
+    </button>
+  </div>
+</div>
+{% endif %}
+
+<!-- Header / Command Bar -->
 <section class="surface-card fade-rise mb-4">
   <div class="card-body d-flex flex-wrap justify-content-between align-items-start gap-3">
     <div>
-      <div class="filter-section-title mb-2">Client Outreach Command Center</div>
-      <h1 class="h3 mb-2 fw-bold">Dashboard</h1>
+      <div class="filter-section-title mb-2">OPTIMA SPONSORSHIP WORKSPACE</div>
+      <h1 class="h3 mb-2 fw-bold">Corporate Outreach Dashboard</h1>
       <p class="section-note mb-0">
-        {{ clients|length }} client{{ clients|length|pluralize }} shown
+        {{ clients|length }} target{{ clients|length|pluralize }} shown
         {% if active_filter %} · status <strong>{{ active_filter }}</strong>{% endif %}
-        {% if member_filter %} · member <strong>{{ member_filter }}</strong>{% endif %}
-        {% if company_filter %} · company <strong>{{ company_filter }}</strong>{% endif %}
+        {% if industry_filter %} · industry <strong>{{ industry_filter }}</strong>{% endif %}
+        {% if search_query %} · search "<strong>{{ search_query }}</strong>"{% endif %}
       </p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
+      <button type="button" class="btn btn-outline-info px-3 rounded-pill shadow-sm d-inline-flex align-items-center" id="screenRelevancyBtn" onclick="triggerRelevancyScreening()">
+        <span id="relevancySpinner" class="d-none me-2">🔄</span>
+        <i class="bi bi-bullseye me-2" id="relevancyIcon"></i><span id="screenRelevancyBtnText">🔍 Check Relevancy with AI</span>
+      </button>
+      <div class="d-inline-flex align-items-center rounded-pill border border-primary-subtle optima-card p-1 shadow-sm">
+        <select id="syncLookbackSelect" aria-label="Sync Duration" class="form-select form-select-sm border-0 bg-transparent fw-medium text-primary ps-3 pe-4 py-1" style="width: auto; font-size: 0.82rem; cursor: pointer; box-shadow: none;">
+          <option value="1">Last 24 hrs</option>
+          <option value="3">Last 3 days</option>
+          <option value="7" selected>Last 7 days</option>
+          <option value="14">Last 14 days</option>
+          <option value="30">Last 30 days</option>
+          <option value="0">All time</option>
+        </select>
+        <button type="button" class="btn btn-sm btn-outline-primary px-3 rounded-pill optima-card fw-semibold d-inline-flex align-items-center" id="syncInboxBtn" onclick="startInboxSync()">
+          <span id="syncSpinner" class="d-none me-2">🔄</span>
+          <i class="bi bi-arrow-repeat me-1" id="syncInboxIcon"></i><span>Sync Inbox (Replies & Bounces)</span>
+        </button>
+      </div>
       <a href="{% url 'outreach:run_campaign' %}" class="btn btn-dc-green px-4">
         <i class="bi bi-send-fill me-2"></i>Run Outreach Campaign
       </a>
       <a href="{% url 'outreach:add_contact' %}" class="btn btn-outline-dc-green px-4">
-        <i class="bi bi-person-plus me-2"></i>Add Contact
+        <i class="bi bi-person-plus me-2"></i>Add Target
       </a>
     </div>
   </div>
 </section>
 
-<section class="stats-grid fade-rise mb-4">
+<!-- Polish Metric Summary Cards: 5-column horizontal grid with original white rounded boxes -->
+<section class="stats-grid-5 fade-rise mb-4">
   <div class="stat-tile">
-    <div class="stat-label">Visible Clients</div>
+    <div class="stat-label">TOTAL TARGETS</div>
     <div class="stat-value">{{ dashboard_stats.total_clients }}</div>
   </div>
   <div class="stat-tile">
-    <div class="stat-label">Companies</div>
-    <div class="stat-value">{{ dashboard_stats.company_count }}</div>
+    <div class="stat-label">DRAFTED</div>
+    <div class="stat-value">{{ dashboard_stats.drafted_count|default:0 }}</div>
   </div>
   <div class="stat-tile">
-    <div class="stat-label">Replies</div>
-    <div class="stat-value">{{ dashboard_stats.replied_count }}</div>
+    <div class="stat-label">INITIAL SENT</div>
+    <div class="stat-value">{{ dashboard_stats.sent_count|default:0 }}</div>
   </div>
   <div class="stat-tile">
-    <div class="stat-label">Meetings Set</div>
-    <div class="stat-value">{{ dashboard_stats.meeting_count }}</div>
+    <div class="stat-label">FOLLOW-UPS DUE</div>
+    <div class="stat-value stat-value-orange">
+      {{ dashboard_stats.followups_due_count|default:0 }}
+    </div>
   </div>
   <div class="stat-tile">
-    <div class="stat-label">LinkedIn Touches</div>
-    <div class="stat-value">{{ dashboard_stats.linkedin_touchpoints }}</div>
+    <div class="stat-label">REPLIES</div>
+    <div class="stat-value stat-value-blue">{{ dashboard_stats.replied_count }}</div>
   </div>
 </section>
 
-{% if is_admin_user %}
+<!-- Clean Up Search & Status Filters: Single-row layout matching app aesthetic -->
 <section class="surface-card fade-rise mb-4">
   <div class="card-body">
-    <div class="filter-section-title mb-3">Team Lens</div>
-    <div class="member-pills">
-      <a href="{% url 'outreach:dashboard' %}{% if active_filter or company_filter %}?{% endif %}{% if active_filter %}status={{ active_filter|urlencode }}{% endif %}{% if active_filter and company_filter %}&{% endif %}{% if company_filter %}company={{ company_filter|urlencode }}{% endif %}"
-         class="btn {% if not member_filter %}btn-dc-green{% else %}btn-outline-dc-green{% endif %}">
-        All Members
-      </a>
-      {% for m in all_members %}
-      <a href="?member={{ m.user.username|urlencode }}{% if active_filter %}&status={{ active_filter|urlencode }}{% endif %}{% if company_filter %}&company={{ company_filter|urlencode }}{% endif %}"
-         class="btn {% if member_filter == m.user.username %}btn-dc-green{% else %}btn-outline-dc-green{% endif %}">
-        <i class="bi bi-person me-1"></i>{{ m.user.get_full_name|default:m.user.username }}
-      </a>
-      {% endfor %}
-      <a href="?member=__shared__{% if active_filter %}&status={{ active_filter|urlencode }}{% endif %}{% if company_filter %}&company={{ company_filter|urlencode }}{% endif %}"
-         class="btn {% if member_filter == '__shared__' %}btn-dc-green{% else %}btn-outline-dc-green{% endif %}">
-        <i class="bi bi-globe me-1"></i>Shared Pool
-      </a>
+    <form method="get" class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <!-- Left: Styled search input with rounded border and inner search icon -->
+      <div class="position-relative flex-grow-1" style="min-width: 260px; max-width: 380px;">
+        <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted"></i>
+        <input
+          type="text"
+          name="q"
+          value="{{ search_query|default:'' }}"
+          class="form-control rounded-pill ps-5 pe-4"
+          placeholder="Search by company, contact, industry, or notes..."
+        >
+        {% if search_query or active_filter or industry_filter %}
+        <a href="{% url 'outreach:dashboard' %}" class="btn btn-sm btn-link position-absolute top-50 end-0 translate-middle-y me-2 text-muted text-decoration-none" title="Clear filters">
+          <i class="bi bi-x-circle-fill"></i>
+        </a>
+        {% endif %}
+      </div>
+
+      <!-- Middle: Industry Filter Dropdown & Quick Status Pills -->
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <div style="min-width: 210px;">
+          <select name="industry_category" class="form-select form-select-sm rounded-pill" onchange="this.form.submit()" aria-label="Filter by Industry">
+            <option value="" {% if not industry_filter %}selected{% endif %}>All Industries ({{ dashboard_stats.total_clients }})</option>
+            {% for opt in industry_filter_options %}
+              <option value="{{ opt.value }}" {% if industry_filter == opt.value %}selected{% endif %}>
+                {{ opt.label }} ({{ opt.count }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="btn-group btn-group-sm" role="group" aria-label="Status Quick Filters">
+          <a href="?status=warm_leads"
+             class="btn {% if active_filter == 'warm_leads' %}btn-warning text-dark fw-semibold{% else %}btn-outline-warning optima-card text-dark{% endif %} rounded-pill px-3"
+             title="Interested & Positive sponsor replies">
+            🔥 Warm Sponsors ({{ dashboard_stats.warm_leads_count|default:0 }})
+          </a>
+          <a href="?status=Bounced"
+             class="btn {% if active_filter == 'Bounced' %}btn-danger text-white{% else %}btn-outline-danger optima-card text-danger{% endif %} rounded-pill px-3">
+            <i class="bi bi-slash-circle me-1"></i>⛔ Bounced
+          </a>
+          <a href="?relevance=IRRELEVANT"
+             class="btn {% if relevance_filter == 'IRRELEVANT' or active_filter == 'Irrelevant' %}btn-danger text-white{% else %}btn-outline-danger optima-card text-danger{% endif %} rounded-pill px-3">
+            <i class="bi bi-x-circle me-1"></i>🚫 Irrelevant ({{ dashboard_stats.irrelevant_count|default:0 }})
+          </a>
+          <a href="?status=Archived"
+             class="btn {% if active_filter == 'Archived' %}btn-secondary text-white{% else %}btn-outline-secondary optima-card text-light{% endif %} rounded-pill px-3"
+             title="Contacts with all 3 follow-ups sent and no reply">
+            📦 Archived ({{ dashboard_stats.archived_count|default:0 }})
+          </a>
+        </div>
+      </div>
+
+      <!-- Right: Status Dropdown Filter & Follow-up Action Badge -->
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <div style="min-width: 220px;">
+          <select name="status" class="form-select rounded-pill" onchange="this.form.submit()">
+            <option value="" {% if not active_filter and not relevance_filter %}selected{% endif %}>All Statuses</option>
+            <optgroup label="Outreach Pipeline">
+              <option value="Not Contacted" {% if active_filter == 'Not Contacted' %}selected{% endif %}>Not Contacted</option>
+              <option value="Draft Generated" {% if active_filter == 'Draft Generated' %}selected{% endif %}>Draft Generated</option>
+              <option value="Initial Sent" {% if active_filter == 'Initial Sent' or active_filter == 'Sent' %}selected{% endif %}>Sent</option>
+              <option value="Follow-up Due" {% if active_filter == 'Follow-up Due' or active_filter == 'Followup Ready' %}selected{% endif %}>Follow-up Due</option>
+              <option value="Followup Sent" {% if active_filter == 'Followup Sent' or active_filter == 'Follow-up Sent' %}selected{% endif %}>Follow-up Sent</option>
+            </optgroup>
+            <optgroup label="Reply Outcomes">
+              <option value="Interested" {% if active_filter == 'Interested' %}selected{% endif %}>🔥 Interested</option>
+              <option value="Positive" {% if active_filter == 'Positive' %}selected{% endif %}>✅ Positive</option>
+              <option value="Not Interested" {% if active_filter == 'Not Interested' %}selected{% endif %}>❌ Not Interested</option>
+              <option value="Meeting Set" {% if active_filter == 'Meeting Set' %}selected{% endif %}>📅 Meeting Set</option>
+              <option value="Replied" {% if active_filter == 'Replied' %}selected{% endif %}>💬 Replied (All)</option>
+            </optgroup>
+            <optgroup label="Screening &amp; Delivery Health">
+              <option value="Bounced" {% if active_filter == 'Bounced' or active_filter == 'Bounced / Undeliverable' %}selected{% endif %}>⛔ Bounced / Undeliverable</option>
+              <option value="Relevant" {% if active_filter == 'Relevant' or relevance_filter == 'RELEVANT' %}selected{% endif %}>🎯 Relevant</option>
+              <option value="Irrelevant" {% if active_filter == 'Irrelevant' or relevance_filter == 'IRRELEVANT' %}selected{% endif %}>🚫 Irrelevant</option>
+              <option value="Archived" {% if active_filter == 'Archived' %}selected{% endif %}>📦 Archived</option>
+            </optgroup>
+          </select>
+        </div>
+
+        {% if dashboard_stats.bounced_count > 0 %}
+          <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3 py-2 shadow-sm d-inline-flex align-items-center" onclick="openPurgeBouncedModal()" title="One-click permanent deletion of all bounced contacts">
+            <i class="bi bi-trash3-fill me-1"></i>Delete All Bounced ({{ dashboard_stats.bounced_count }})
+          </button>
+        {% endif %}
+
+        {% if dashboard_stats.irrelevant_count > 0 %}
+          <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3 py-2 shadow-sm d-inline-flex align-items-center" onclick="openPurgeIrrelevantModal()" title="One-click permanent deletion of all contacts flagged as irrelevant by AI screener">
+            <i class="bi bi-trash3-fill me-1"></i>Delete All Irrelevant ({{ dashboard_stats.irrelevant_count }})
+          </button>
+        {% endif %}
+
+        <div>
+          {% if dashboard_stats.followups_due_count > 0 %}
+            <a href="{% url 'outreach:followup_queue' %}" class="badge text-bg-warning text-dark border border-warning-subtle px-3 py-2 rounded-pill text-decoration-none shadow-sm">
+              <i class="bi bi-bell-fill me-1"></i>Follow-ups Due: {{ dashboard_stats.followups_due_count }}
+            </a>
+          {% else %}
+            <span class="badge text-bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill">
+              <i class="bi bi-check-circle-fill me-1"></i>Follow-ups: All clear
+            </span>
+          {% endif %}
+        </div>
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- Toast Alerts Container -->
+<div id="dashboardToastContainer" class="fade-rise"></div>
+
+{% if active_filter == 'Replied' %}
+<!-- Dedicated Replies & Warm Leads Action Bar -->
+<section class="card shadow-sm border-warning-subtle optima-card mb-3 fade-rise">
+  <div class="card-body py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+      <h6 class="mb-1 fw-bold text-light">
+        🔥 Replies &amp; Warm Leads Intelligence
+        <span class="badge text-bg-warning text-dark ms-2">{{ dashboard_stats.warm_leads_count|default:0 }} Warm Leads</span>
+      </h6>
+      <p class="small text-muted mb-0">
+        Batch-classify sponsor replies with <code>GEMINI_LITE_MODEL</code>, generate Sponsor Synergy Briefs with <code>GEMINI_MEDIUM_MODEL</code>, and rank priority with <code>GEMINI_FRONTIER_MODEL</code>.
+      </p>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <div class="d-inline-flex align-items-center rounded-pill border border-secondary-subtle optima-card p-1 shadow-sm">
+        <select id="rescanWarmLookbackSelect" aria-label="Rescan Duration" class="form-select form-select-sm border-0 bg-transparent fw-medium text-light ps-3 pe-4 py-1" style="width: auto; font-size: 0.82rem; cursor: pointer; box-shadow: none;">
+          <option value="1">Last 24 hrs</option>
+          <option value="3">Last 3 days</option>
+          <option value="7">Last 7 days</option>
+          <option value="14">Last 14 days</option>
+          <option value="30" selected>Last 30 days</option>
+          <option value="0">All time</option>
+        </select>
+        <button type="button" class="btn btn-sm btn-outline-dark px-3 rounded-pill fw-semibold d-inline-flex align-items-center" id="rescanWarmLeadsBtn" onclick="startInboxSync({ rescanWarmLeads: true, lookbackSelectId: 'rescanWarmLookbackSelect', buttonId: 'rescanWarmLeadsBtn' })">
+          🔍 Rescan Inbox for Warm Leads
+        </button>
+      </div>
+      <button type="button" class="btn btn-sm btn-warning text-dark fw-bold px-3 py-2 rounded-pill shadow-sm d-inline-flex align-items-center" id="rankWarmLeadsBtn" onclick="rankWarmLeadsPriority()">
+        <span id="rankWarmLeadsSpinner" class="spinner-border spinner-border-sm me-2 d-none" role="status"></span>
+        🏆 Rank Warm Leads by Priority (AI)
+      </button>
     </div>
   </div>
 </section>
 {% endif %}
 
-<section class="surface-card fade-rise mb-4">
-  <div class="card-body">
-    <div class="row g-4 align-items-end">
-      <div class="col-lg-6">
-        <div class="filter-section-title mb-3">Company Search</div>
-        <form method="get" class="row g-2 align-items-end">
-          {% if member_filter %}
-          <input type="hidden" name="member" value="{{ member_filter }}">
-          {% endif %}
-          {% if active_filter %}
-          <input type="hidden" name="status" value="{{ active_filter }}">
-          {% endif %}
-          <div class="col-md-8">
-            <label for="company-filter" class="form-label small fw-semibold text-muted mb-1">Access every contact from one company</label>
-            <input
-              id="company-filter"
-              type="text"
-              name="company"
-              value="{{ company_filter }}"
-              list="company-options"
-              class="form-control"
-              placeholder="Type a company name"
-            >
-            <datalist id="company-options">
-              {% for company in company_choices %}
-              <option value="{{ company }}"></option>
-              {% endfor %}
-            </datalist>
-          </div>
-          <div class="col-md-auto">
-            <button type="submit" class="btn btn-dc-green w-100">
-              <i class="bi bi-funnel me-1"></i>Apply
-            </button>
-          </div>
-          <div class="col-md-auto">
-            <a href="{% url 'outreach:dashboard' %}{% if member_filter or active_filter %}?{% endif %}{% if member_filter %}member={{ member_filter|urlencode }}{% endif %}{% if member_filter and active_filter %}&{% endif %}{% if active_filter %}status={{ active_filter|urlencode }}{% endif %}"
-               class="btn btn-outline-secondary rounded-pill px-4 w-100">
-              Clear Company
-            </a>
-          </div>
-        </form>
-      </div>
-      <div class="col-lg-6">
-        <div class="filter-section-title mb-3">Status Filters</div>
-        <div class="filter-bar">
-          <a href="{% url 'outreach:dashboard' %}{% if member_filter or company_filter %}?{% endif %}{% if member_filter %}member={{ member_filter|urlencode }}{% endif %}{% if member_filter and company_filter %}&{% endif %}{% if company_filter %}company={{ company_filter|urlencode }}{% endif %}"
-             class="btn {% if not active_filter %}btn-dc-green{% else %}btn-outline-dc-green{% endif %}">
-            All
-          </a>
-          {% for value, label in status_choices %}
-          <a href="?status={{ value|urlencode }}{% if member_filter %}&member={{ member_filter|urlencode }}{% endif %}{% if company_filter %}&company={{ company_filter|urlencode }}{% endif %}"
-             class="btn {% if active_filter == value %}btn-dc-green{% else %}btn-outline-dc-green{% endif %}">
-            {{ label }}
-          </a>
-          {% endfor %}
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
+<!-- Main Table Ledger -->
 <section class="card shadow-sm border-0 fade-rise">
   <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
     <div>
-      <div class="filter-section-title mb-1">Client Ledger</div>
-      <p class="section-note mb-0">Clean visibility across companies, contacts, status progression, and LinkedIn activity.</p>
+      <div class="filter-section-title mb-1">Sponsor Ledger</div>
+      <p class="section-note mb-0">Clean visibility across corporate brands, decision-makers, industry categories, and outreach status.</p>
     </div>
-    <span class="badge text-bg-light border">{{ clients|length }} visible</span>
+    <span class="badge text-optima-card border">{{ clients|length }} visible</span>
   </div>
   <div class="card-body p-0">
+    <!-- Sub-banner when page rows selected -->
+    <div id="selectionBanner" class="alert alert-primary py-2 px-4 small d-none d-flex justify-content-between align-items-center mb-0 border-0 rounded-0">
+      <div>
+        <i class="bi bi-check2-all me-1"></i>All <strong id="visibleSelectedCount">0</strong> visible targets on this page selected.
+        <a href="#" id="selectAllMatchingLink" class="fw-bold text-decoration-underline ms-1">
+          Select all {{ page_obj.paginator.count|default:clients|length }} matching targets in database
+        </a>
+      </div>
+      <button type="button" class="btn-close btn-close-sm" id="closeSelectionBanner" aria-label="Close"></button>
+    </div>
+
     <div class="table-responsive">
-      <table class="table table-hover align-middle">
+      <table class="table table-hover align-middle mb-0">
         <thead>
           <tr>
-            <th scope="col" class="ps-4">Company</th>
-            <th scope="col">Contact</th>
+            <th scope="col" class="ps-3" style="width: 40px;">
+              <input type="checkbox" id="selectAllCheckbox" class="form-check-input" title="Select / Deselect All Visible">
+            </th>
+            <th scope="col">Company / Brand</th>
+            <th scope="col">Contact &amp; Role</th>
             <th scope="col">Industry</th>
             <th scope="col">Status</th>
-            <th scope="col">Sentiment</th>
+            <th scope="col">Outcome</th>
             <th scope="col">Follow-ups</th>
             <th scope="col">LinkedIn</th>
             <th scope="col">Last Contacted</th>
-            {% if is_admin_user %}<th scope="col">Assigned To</th>{% endif %}
             <th scope="col" class="text-center pe-4">Actions</th>
           </tr>
         </thead>
         <tbody>
           {% for client in clients %}
-          <tr>
-            <td class="ps-4">
-              <a href="?company={{ client.company_name|urlencode }}{% if active_filter %}&status={{ active_filter|urlencode }}{% endif %}{% if member_filter %}&member={{ member_filter|urlencode }}{% endif %}"
+          <tr id="client-row-{{ client.pk }}" data-client-id="{{ client.pk }}">
+            <td class="ps-3">
+              <input
+                type="checkbox"
+                class="form-check-input target-checkbox"
+                name="selected_targets"
+                value="{{ client.pk }}"
+                data-name="{{ client.contact_person|default:'Unknown' }}"
+                data-company="{{ client.company_name|default:'Unknown' }}"
+                data-followup-due="{% if client.is_followup_due %}1{% else %}0{% endif %}"
+              >
+            </td>
+            <td>
+              {% if client.priority_rank %}
+                <div class="mb-1">
+                  <span class="badge text-bg-warning text-dark border border-warning-subtle rounded-pill fw-bold" title="{{ client.priority_reason|default:'AI Priority Rank' }}" data-bs-toggle="tooltip">
+                    🏆 #{{ client.priority_rank }}
+                  </span>
+                  {% if client.priority_reason %}
+                    <span class="small text-light fw-medium ms-1">{{ client.priority_reason }}</span>
+                  {% endif %}
+                </div>
+              {% endif %}
+              <a href="?company={{ client.company_name|urlencode }}{% if active_filter %}&status={{ active_filter|urlencode }}{% endif %}"
                  class="company-link text-decoration-none">
                 {{ client.company_name }}
               </a>
+              {% if client.research_lab %}
+                <div class="small text-muted"><i class="bi bi-building me-1"></i>{{ client.research_lab }}</div>
+              {% endif %}
+              {% if client.professor_work_brief %}
+                <div class="mt-2 p-2 rounded optima-card border border-secondary-subtle small text-light" style="max-width: 340px; white-space: pre-line; font-size: 0.78rem;">
+                  <strong class="text-dc-green d-block mb-1"><i class="bi bi-stars me-1"></i>Sponsor Synergy Brief:</strong>{{ client.professor_work_brief }}
+                </div>
+              {% endif %}
+              {% if client.draft_subject %}
+                <div class="small text-success mt-1" title="{{ client.draft_subject }}">
+                  <i class="bi bi-check-circle-fill me-1"></i>Draft Ready
+                </div>
+              {% endif %}
             </td>
             <td>
               <div class="fw-semibold">{{ client.contact_person }}</div>
+              {% if client.title %}
+                <div class="small text-muted">{{ client.title }}</div>
+              {% endif %}
               <a href="mailto:{{ client.email }}" class="text-decoration-none text-body-secondary small">
                 {{ client.email }}
               </a>
@@ -182,23 +371,65 @@
                   <i class="bi bi-linkedin me-1"></i>Open profile
                 </a>
               {% endif %}
+              <!-- AI Relevancy Badge -->
+              <div class="mt-1" id="relevance-cell-{{ client.pk }}">
+                {% if client.relevance_status == "RELEVANT" %}
+                  <span id="relevance-badge-{{ client.pk }}" class="badge text-bg-success-subtle text-success border border-success-subtle rounded-pill py-1 px-2" title="{{ client.relevance_reason|default:'Relevant to Optima sponsor criteria' }}" data-bs-toggle="tooltip">
+                    🎯 Relevant
+                  </span>
+                {% elif client.relevance_status == "IRRELEVANT" %}
+                  <span id="relevance-badge-{{ client.pk }}" class="badge text-bg-danger text-white rounded-pill py-1 px-2" title="{{ client.relevance_reason|default:'Does not align with Optima sponsor criteria' }}" data-bs-toggle="tooltip">
+                    🚫 Irrelevant
+                  </span>
+                  {% if client.relevance_reason %}
+                    <div class="small text-danger text-truncate mt-1" style="max-width: 175px;" title="{{ client.relevance_reason }}">
+                      {{ client.relevance_reason }}
+                    </div>
+                  {% endif %}
+                {% else %}
+                  <span id="relevance-badge-{{ client.pk }}" class="badge text-bg-secondary-subtle text-muted border border-secondary-subtle rounded-pill py-1 px-2" title="Not yet screened with AI" data-bs-toggle="tooltip">
+                    ⚪ Unchecked
+                  </span>
+                {% endif %}
+              </div>
             </td>
-            <td><span class="badge text-bg-light border">{{ client.industry }}</span></td>
-            <td>
+            <td><span class="badge optima-pill-soft">{{ client.industry_category|default:client.industry|default:"Other" }}</span></td>
+            <td id="status-cell-{{ client.pk }}">
               {% if client.status == "Not Contacted" %}
-                <span class="badge text-bg-secondary status-badge">Not Contacted</span>
-              {% elif client.status == "Pinged" %}
-                <span class="badge text-bg-info status-badge">Pinged</span>
+                <span id="status-badge-{{ client.pk }}" class="badge text-bg-secondary status-badge">Not Contacted</span>
+              {% elif client.status == "Draft Generated" %}
+                <span id="status-badge-{{ client.pk }}" class="badge text-bg-warning status-badge"><i class="bi bi-file-earmark-text me-1"></i>Draft Generated</span>
+              {% elif client.status == "Sending" or client.status == "SENDING" %}
+                <span id="status-badge-{{ client.pk }}" class="badge text-bg-warning text-dark border border-warning status-badge" title="Interrupted queue — ready to resume sending">⚡ Sending</span>
+              {% elif client.status == "Initial Sent" or client.status == "Pinged" or client.status == "Sent" %}
+                <span id="status-badge-{{ client.pk }}" class="badge text-bg-info status-badge"><i class="bi bi-send me-1"></i>Sent</span>
+              {% elif client.status == "Follow-up Ready" %}
+                <span id="status-badge-{{ client.pk }}" class="badge text-bg-warning text-dark status-badge"><i class="bi bi-clock-history me-1"></i>Follow-up Ready</span>
+              {% elif client.status == "Follow-up Sent" %}
+                <span id="status-badge-{{ client.pk }}" class="badge text-bg-primary status-badge"><i class="bi bi-arrow-repeat me-1"></i>Follow-up Sent</span>
               {% elif client.status == "Replied" %}
-                <span class="badge text-bg-primary status-badge">Replied</span>
+                <span id="status-badge-{{ client.pk }}" class="badge text-bg-success status-badge" style="background-color: #059669 !important; color: #fff;">
+                  <i class="bi bi-reply-fill me-1"></i>🟢 Replied
+                </span>
+              {% elif client.status == "Bounced" or client.status == "Bounced / Undeliverable" or client.status == "BOUNCED" %}
+                <span id="status-badge-{{ client.pk }}" class="badge status-badge text-white" style="background-color: #dc2626 !important;" title="{{ client.bounce_reason|default:'Address not found / 550 User unknown' }}" data-bs-toggle="tooltip">
+                  <i class="bi bi-slash-circle-fill me-1"></i>⛔ Bounced
+                </span>
+                {% if client.bounce_reason %}
+                <div class="small text-danger text-truncate mt-1" style="max-width: 150px;" title="{{ client.bounce_reason }}">
+                  {{ client.bounce_reason }}
+                </div>
+                {% endif %}
               {% elif client.status == "Follow Up" %}
-                <span class="badge text-bg-warning text-dark status-badge">Follow Up</span>
+                <span id="status-badge-{{ client.pk }}" class="badge text-bg-warning text-dark status-badge">Follow Up</span>
               {% elif client.status == "Meeting Set" %}
-                <span class="badge text-bg-success status-badge">Meeting Set</span>
+                <span id="status-badge-{{ client.pk }}" class="badge text-bg-success status-badge">Meeting Set</span>
               {% elif client.status == "Rejected" %}
-                <span class="badge text-bg-danger status-badge">Rejected</span>
+                <span id="status-badge-{{ client.pk }}" class="badge text-bg-danger status-badge">Rejected</span>
+              {% elif client.status == "Archived" %}
+                <span id="status-badge-{{ client.pk }}" class="badge text-bg-secondary status-badge">Archived</span>
               {% else %}
-                <span class="badge text-bg-light border status-badge">{{ client.status }}</span>
+                <span id="status-badge-{{ client.pk }}" class="badge text-optima-card border status-badge">{{ client.status }}</span>
               {% endif %}
               {% if client.has_replied %}
               <div class="small text-success mt-2">
@@ -207,18 +438,42 @@
               {% endif %}
             </td>
             <td>
-              {% if client.sentiment == "Positive" %}
-                <span class="badge text-bg-success">Positive</span>
-              {% elif client.sentiment == "Interested" %}
-                <span class="badge" style="background-color: var(--dc-green); color: #fff;">Interested</span>
-              {% elif client.sentiment == "Neutral" %}
-                <span class="badge text-bg-secondary">Neutral</span>
-              {% elif client.sentiment == "Negative" %}
-                <span class="badge text-bg-danger">Negative</span>
-              {% elif client.sentiment == "Not Interested" %}
-                <span class="badge text-bg-dark">Not Interested</span>
-              {% else %}
-                <span class="badge text-bg-light border text-muted">Unknown</span>
+              <div id="outcome-badges-{{ client.pk }}">
+                {% if client.reply_sentiment == "Interested" %}
+                  <span class="badge text-bg-success rounded-pill mb-1">🔥 Interested</span>
+                {% elif client.reply_sentiment == "Positive" or client.is_warm_lead %}
+                  <span class="badge text-bg-info text-dark rounded-pill mb-1">✅ Positive</span>
+                {% elif client.reply_sentiment == "Not Interested" or "declin" in client.reply_sentiment|lower %}
+                  <span class="badge text-bg-danger rounded-pill mb-1">❌ Not Interested</span>
+                {% elif client.sentiment == "Interested" %}
+                  <span class="badge text-bg-success rounded-pill mb-1">🔥 Interested</span>
+                {% elif client.sentiment == "Positive" %}
+                  <span class="badge text-bg-info text-dark rounded-pill mb-1">✅ Positive</span>
+                {% elif client.sentiment == "Not Interested" %}
+                  <span class="badge text-bg-danger rounded-pill mb-1">❌ Not Interested</span>
+                {% elif client.sentiment == "Neutral" %}
+                  <span class="badge text-bg-secondary">Neutral</span>
+                {% elif client.sentiment == "Negative" %}
+                  <span class="badge text-bg-danger">Negative</span>
+                {% else %}
+                  <span class="badge text-optima-card border text-muted">Unknown</span>
+                {% endif %}
+              </div>
+              {% if client.status == "Replied" or client.status == "Meeting Set" or client.has_replied %}
+                <select class="form-select form-select-sm mt-1" style="max-width: 145px; font-size: 0.72rem;"
+                        onchange="updateTargetOutcome({{ client.pk }}, this.value)"
+                        aria-label="Override reply outcome">
+                  <option value="">Tag outcome...</option>
+                  <option value="Interested" {% if client.reply_sentiment == "Interested" %}selected{% endif %}>🔥 Interested</option>
+                  <option value="Positive" {% if client.reply_sentiment == "Positive" %}selected{% endif %}>✅ Positive</option>
+                  <option value="Not Interested" {% if client.reply_sentiment == "Not Interested" %}selected{% endif %}>❌ Not Interested</option>
+                  <option value="Meeting Set" {% if client.status == "Meeting Set" %}selected{% endif %}>📅 Meeting Set</option>
+                </select>
+              {% endif %}
+              {% if client.reply_snippet %}
+                <div class="small text-muted mt-1" style="max-width: 220px; font-size: 0.78rem;" title="{{ client.reply_snippet }}">
+                  "{{ client.reply_snippet|truncatechars:120 }}"
+                </div>
               {% endif %}
             </td>
             <td class="text-center">
@@ -238,32 +493,53 @@
                 <span class="text-muted small">-</span>
               {% endif %}
             </td>
-            <td class="text-muted small">
+            <td id="last-contacted-{{ client.pk }}" class="text-muted small">
               {% if client.last_contacted_at %}
                 {{ client.last_contacted_at|date:"M d, Y" }}
               {% else %}
                 <span class="fst-italic">Never</span>
               {% endif %}
             </td>
-            {% if is_admin_user %}
-            <td class="small">
-              {% if client.assigned_to %}
-                <i class="bi bi-person-fill text-dc-green me-1"></i>
-                {{ client.assigned_to.get_full_name|default:client.assigned_to.username }}
-              {% else %}
-                <span class="text-muted fst-italic"><i class="bi bi-globe me-1"></i>Shared</span>
-              {% endif %}
-            </td>
-            {% endif %}
             <td class="text-center pe-4">
               <div class="btn-group btn-group-sm" role="group">
+                <form method="post" action="{% url 'outreach:generate_draft' client.pk %}" class="d-inline m-0" onsubmit="preventDoubleSubmit(this, event)">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-outline-success" title="Generate AI Draft (Vertex AI ADC)">
+                    <i class="bi bi-magic"></i>
+                  </button>
+                </form>
+                {% if client.status == "Sending" or client.status == "SENDING" or client.status == "Not Contacted" or client.status == "Draft Generated" or not client.last_contacted_at %}
+                <button type="button"
+                        id="send-row-btn-{{ client.pk }}"
+                        onclick="sendSingleTarget({{ client.pk }}, '{{ client.contact_person|default:"Unknown"|escapejs }}', '{{ client.company_name|default:"Unknown"|escapejs }}', this, event)"
+                        class="btn btn-outline-primary row-send-btn"
+                        title="Send Initial Outreach Now (✈️)">
+                  <i class="bi bi-send-check-fill"></i>
+                </button>
+                {% endif %}
+                {% if client.status == "Replied" or client.status == "REPLIED" or client.has_replied or client.replied_at %}
+                <button type="button" class="btn btn-outline-secondary opacity-40 cursor-not-allowed" disabled title="Disabled: Recipient replied">
+                  <i class="bi bi-send"></i>
+                </button>
+                {% elif client.status == "Bounced" or client.status == "BOUNCED" or client.bounced_at %}
+                <button type="button" class="btn btn-outline-secondary opacity-40 cursor-not-allowed" disabled title="Disabled: Address bounced">
+                  <i class="bi bi-send"></i>
+                </button>
+                {% elif client.relevance_status == "IRRELEVANT" or client.status == "Archived" or client.status == "ARCHIVED" %}
+                <button type="button" class="btn btn-outline-secondary opacity-40 cursor-not-allowed" disabled title="Disabled: Target is {{ client.status }}">
+                  <i class="bi bi-send"></i>
+                </button>
+                {% else %}
+                <form method="post" action="{% url 'outreach:send_single_followup' client.pk %}" class="d-inline m-0" onsubmit="preventDoubleSubmit(this, event)">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-outline-warning text-light" title="Send Manual Follow-up">
+                    <i class="bi bi-send"></i>
+                  </button>
+                </form>
+                {% endif %}
                 <a href="{% url 'outreach:client_thread' client.pk %}"
                    class="btn btn-outline-dc-green" title="View thread">
                   <i class="bi bi-chat-dots"></i>
-                </a>
-                <a href="{% url 'outreach:log_linkedin_reachout' client.pk %}"
-                   class="btn btn-outline-primary" title="Log LinkedIn outreach">
-                  <i class="bi bi-linkedin"></i>
                 </a>
                 <a href="{% url 'outreach:edit_contact' client.pk %}"
                    class="btn btn-outline-secondary" title="Edit contact">
@@ -282,16 +558,1723 @@
           </tr>
           {% empty %}
           <tr>
-            <td colspan="{% if is_admin_user %}10{% else %}9{% endif %}" class="text-center empty-state">
+            <td colspan="10" class="text-center empty-state">
               <i class="bi bi-stars fs-2 d-block mb-2"></i>
-              No clients match the current filters.
+              No targets match the current filters.
             </td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
+
+    {% if page_obj.has_other_pages %}
+    <div class="card-footer bg-transparent border-top py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <small class="text-muted">
+        Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }} targets
+      </small>
+      <nav aria-label="Page navigation">
+        <ul class="pagination pagination-sm mb-0">
+          {% if page_obj.has_previous %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if pagination_query %}&{{ pagination_query }}{% endif %}">Previous</a>
+          </li>
+          {% else %}
+          <li class="page-item disabled"><span class="page-link">Previous</span></li>
+          {% endif %}
+
+          <li class="page-item active">
+            <span class="page-link bg-success border-success text-white">{{ page_obj.number }}</span>
+          </li>
+
+          {% if page_obj.has_next %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if pagination_query %}&{{ pagination_query }}{% endif %}">Next</a>
+          </li>
+          {% else %}
+          <li class="page-item disabled"><span class="page-link">Next</span></li>
+          {% endif %}
+        </ul>
+      </nav>
+    </div>
+    {% endif %}
   </div>
 </section>
 
-{% endblock %}
+<!-- Floating Contextual Action Toolbar -->
+<div id="selectionActionBar" class="position-fixed bottom-0 start-50 translate-middle-x mb-4 shadow-lg p-2 px-3 optima-card border rounded-pill d-none" style="z-index: 1050; min-width: 480px; max-width: 95vw;">
+  <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap">
+    <div class="d-flex align-items-center gap-2 ps-2">
+      <span class="badge bg-primary rounded-pill px-3 py-2 fs-6" id="selectedCountBadge">0 selected</span>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <button type="button" class="btn btn-outline-info btn-sm rounded-pill px-3 fw-semibold" id="screenSelectedBtn" onclick="triggerRelevancyScreening()">
+        <i class="bi bi-bullseye me-1"></i>Screen Selected (<span id="screenSelectedCount">0</span>)
+      </button>
+      <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-semibold" id="deleteSelectedBtn">
+        <i class="bi bi-trash3 me-1"></i>Delete Selected (<span id="deleteSelectedCount">0</span>)
+      </button>
+      <button type="button" class="btn btn-danger btn-sm rounded-pill px-3 fw-semibold" id="deleteAllBtn">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i>Delete All ({{ page_obj.paginator.count|default:clients|length }})
+      </button>
+      <button type="button" class="btn btn-warning text-dark btn-sm rounded-pill px-3 fw-semibold d-none" id="followupSelectedBtn">
+        <i class="bi bi-lightning-charge-fill me-1"></i>Send Follow-ups (<span id="followupSelectedCount">0</span>)
+      </button>
+      <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2" id="deselectAllBtn" title="Deselect All">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock content %}
+
+{% block modals %}
+<!-- Bulk Deletion Confirmation Modal (Pattern A: High z-index wrapper with elevated dialog) -->
+<div class="modal fade" id="bulkDeleteModal" tabindex="-1" aria-labelledby="bulkDeleteModalLabel" aria-hidden="true" style="z-index: 9999;">
+  <div class="modal-dialog modal-dialog-centered" style="position: relative; z-index: 10000; pointer-events: auto;">
+    <div class="modal-content border-0 shadow-2xl rounded-4 overflow-hidden" style="position: relative; z-index: 10001; pointer-events: auto;">
+      <div class="modal-header bg-danger text-white py-3 px-4" style="pointer-events: auto;">
+        <h5 class="modal-title fw-bold" id="bulkDeleteModalLabel">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i>Confirm Bulk Contact Deletion
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="closeBulkDeleteModal()" aria-label="Close" style="pointer-events: auto;"></button>
+      </div>
+      <div class="modal-body p-4" style="pointer-events: auto;">
+        <div class="alert alert-danger mb-3">
+          <i class="bi bi-shield-slash-fill me-2"></i><strong>Warning:</strong> You are about to permanently delete <strong id="modalDeleteCountText">0 contacts</strong>. This action cannot be reversed.
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-muted">Contacts to be removed:</label>
+          <div class="border rounded p-2 optima-card small" id="modalTargetList" style="max-height: 140px; overflow-y: auto;"></div>
+        </div>
+        <div>
+          <label for="confirmDeleteInput" class="form-label small fw-semibold text-gray-700">Type <span class="text-danger fw-bold">DELETE</span> to confirm:</label>
+          <input type="text" 
+                 id="confirmDeleteInput" 
+                 name="bulkDeleteConfirmInput" 
+                 class="form-control" 
+                 placeholder="Type DELETE to enable confirmation" 
+                 autocomplete="off" 
+                 style="pointer-events: auto; position: relative; z-index: 10002;">
+        </div>
+      </div>
+      <div class="modal-footer optima-card px-4 py-3" style="pointer-events: auto;">
+        <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal" onclick="closeBulkDeleteModal()" style="pointer-events: auto;">Cancel</button>
+        <button type="button" class="btn btn-danger fw-bold px-4" id="confirmDeleteSubmitBtn" disabled style="pointer-events: auto; position: relative; z-index: 10002;">
+          <i class="bi bi-trash3-fill me-1"></i>Permanently Delete
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bulk Follow-up Confirmation Modal -->
+<div class="modal fade" id="bulkFollowupModal" tabindex="-1" aria-labelledby="bulkFollowupModalLabel" aria-hidden="true" style="z-index: 9999;">
+  <div class="modal-dialog modal-dialog-centered" style="position: relative; z-index: 10000; pointer-events: auto;">
+    <div class="modal-content border-0 shadow-2xl rounded-4 overflow-hidden" style="position: relative; z-index: 10001; pointer-events: auto;">
+      <div class="modal-header bg-warning text-dark py-3 px-4" style="pointer-events: auto;">
+        <h5 class="modal-title fw-bold" id="bulkFollowupModalLabel">
+          <i class="bi bi-lightning-charge-fill me-2"></i>Confirm Selected Follow-up Dispatch
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="pointer-events: auto;"></button>
+      </div>
+      <div class="modal-body p-4" style="pointer-events: auto;">
+        <div class="alert alert-warning border-0 mb-3">
+          Ready to dispatch follow-up emails for <strong id="modalFollowupCountText">0 contacts</strong> sequentially with rate-limited execution.
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold text-muted">Recipients in this batch:</label>
+          <div class="border rounded p-2 optima-card small" id="modalFollowupTargetList" style="max-height: 140px; overflow-y: auto;"></div>
+        </div>
+      </div>
+      <div class="modal-footer optima-card px-4 py-3" style="pointer-events: auto;">
+        <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal" style="pointer-events: auto;">Cancel</button>
+        <form id="dashboardFollowupForm" method="post" action="{% url 'outreach:followup_queue' %}" class="m-0" style="pointer-events: auto;" onsubmit="preventDoubleSubmit(this, event)">
+          {% csrf_token %}
+          <div id="hiddenFollowupInputs"></div>
+          <button type="submit" class="btn btn-warning text-dark fw-bold px-4" style="pointer-events: auto;">
+            <i class="bi bi-send-fill me-1"></i>Dispatch Follow-ups
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Purge All Bounced Contacts Modal -->
+<div class="modal fade" id="purgeBouncedModal" tabindex="-1" aria-labelledby="purgeBouncedModalLabel" aria-hidden="true" style="z-index: 9999;">
+  <div class="modal-dialog modal-dialog-centered" style="position: relative; z-index: 10000; pointer-events: auto;">
+    <div class="modal-content border-0 shadow-2xl rounded-4 overflow-hidden" style="position: relative; z-index: 10001; pointer-events: auto;">
+      <div class="modal-header bg-danger text-white py-3 px-4" style="pointer-events: auto;">
+        <h5 class="modal-title fw-bold" id="purgeBouncedModalLabel">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i>Purge Bounced / Undeliverable Contacts
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="closePurgeBouncedModal()" aria-label="Close" style="pointer-events: auto;"></button>
+      </div>
+      <div class="modal-body p-4" style="pointer-events: auto;">
+        <div class="alert alert-danger mb-3">
+          <i class="bi bi-shield-slash-fill me-2"></i><strong>Warning:</strong> Are you sure you want to permanently delete all <strong>{{ dashboard_stats.bounced_count }}</strong> bounced/undeliverable contacts? This will not affect any successfully delivered contacts.
+        </div>
+        <p class="small text-muted mb-0">
+          All contacts with invalid or non-existent email addresses (e.g., 550 User unknown, Address not found) will be permanently purged.
+        </p>
+      </div>
+      <div class="modal-footer optima-card px-4 py-3" style="pointer-events: auto;">
+        <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal" onclick="closePurgeBouncedModal()" style="pointer-events: auto;">Cancel</button>
+        <button type="button" class="btn btn-danger fw-bold px-4" id="confirmPurgeBouncedBtn" onclick="executePurgeBouncedContacts()" style="pointer-events: auto; position: relative; z-index: 10002;">
+          <i class="bi bi-trash3-fill me-1"></i>Delete All Bounced ({{ dashboard_stats.bounced_count }})
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Purge All Irrelevant Contacts Modal -->
+<div class="modal fade" id="purgeIrrelevantModal" tabindex="-1" aria-labelledby="purgeIrrelevantModalLabel" aria-hidden="true" style="z-index: 9999;">
+  <div class="modal-dialog modal-dialog-centered" style="position: relative; z-index: 10000; pointer-events: auto;">
+    <div class="modal-content border-0 shadow-2xl rounded-4 overflow-hidden" style="position: relative; z-index: 10001; pointer-events: auto;">
+      <div class="modal-header bg-danger text-white py-3 px-4" style="pointer-events: auto;">
+        <h5 class="modal-title fw-bold" id="purgeIrrelevantModalLabel">
+          <i class="bi bi-x-octagon-fill me-2"></i>Purge Irrelevant Contacts
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="closePurgeIrrelevantModal()" aria-label="Close" style="pointer-events: auto;"></button>
+      </div>
+      <div class="modal-body p-4" style="pointer-events: auto;">
+        <div class="alert alert-danger mb-3">
+          <i class="bi bi-shield-slash-fill me-2"></i><strong>Warning:</strong> You are about to permanently delete all <strong>{{ dashboard_stats.irrelevant_count }}</strong> contacts flagged as irrelevant. This action will not affect relevant or sent contacts.
+        </div>
+        <p class="small text-muted mb-3">
+          Only contacts classified as <code>Irrelevant</code> by the AI relevancy screener will be purged from the database.
+        </p>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold text-danger">To confirm, type <span class="badge bg-danger">DELETE</span> in the box below:</label>
+          <input type="text" id="purgeIrrelevantConfirmInput" class="form-control" placeholder="DELETE" autocomplete="off">
+        </div>
+      </div>
+      <div class="modal-footer optima-card px-4 py-3" style="pointer-events: auto;">
+        <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal" onclick="closePurgeIrrelevantModal()" style="pointer-events: auto;">Cancel</button>
+        <button type="button" class="btn btn-danger fw-bold px-4" id="confirmPurgeIrrelevantBtn" onclick="executePurgeIrrelevantContacts()" style="pointer-events: auto; position: relative; z-index: 10002;">
+          <i class="bi bi-trash3-fill me-1"></i>Delete All Irrelevant ({{ dashboard_stats.irrelevant_count }})
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AI Relevancy Screening Real-Time Progress Modal -->
+<div id="relevanceModal" class="modal-overlay hidden d-none" style="position: fixed; inset: 0; z-index: 9999; display: none; align-items: center; justify-content: center; padding: 1rem; background-color: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px);">
+  <div class="card border-0 shadow-2xl rounded-4 overflow-hidden" style="max-width: 480px; width: 100%; background: #ffffff; padding: 1.5rem; position: relative; z-index: 10001; pointer-events: auto;">
+    <div class="d-flex align-items-center justify-content-between border-bottom pb-3 mb-3">
+      <h5 class="fw-bold mb-0 d-flex align-items-center gap-2 text-light">
+        <span class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></span>
+        <span>Evaluating Target Relevancy</span>
+      </h5>
+      <button type="button" id="closeRelevanceModalBtn" class="btn btn-sm btn-outline-secondary rounded-circle d-none" onclick="closeRelevanceModal()" style="width: 32px; height: 32px; padding: 0; line-height: 1;" title="Close">✕</button>
+    </div>
+    <div class="mb-3">
+      <div class="d-flex justify-content-between small fw-semibold text-secondary mb-1">
+        <span id="relevanceProgressText">Preparing contacts...</span>
+        <span id="relevanceProgressPercent" class="text-primary fw-bold">0%</span>
+      </div>
+      <div class="progress" style="height: 10px; background-color: #e2e8f0; border-radius: 9999px; overflow: hidden;">
+        <div id="relevanceProgressBar" class="progress-bar bg-primary" role="progressbar" style="width: 0%; transition: width 0.3s ease;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+      </div>
+    </div>
+    <div id="relevanceLiveLogs" class="font-monospace small text-muted optima-card p-2 rounded border" style="height: 120px; overflow-y: auto; font-size: 0.78rem; line-height: 1.4;">
+      <div>Waiting to start...</div>
+    </div>
+  </div>
+</div>
+{% endblock modals %}
+
+{% block extra_scripts %}
+<script>
+/**
+ * Retrieves the value of a cookie by name (Standard Django CSRF helper).
+ */
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+
+/**
+ * Robust CSRF token extraction with multi-source fallback.
+ */
+function getCsrfToken() {
+  // 1. Try reading from standard Django cookie
+  const cookieToken = getCookie('csrftoken');
+  if (cookieToken) return cookieToken;
+
+  // 2. Fallback to hidden input created by {% csrf_token %} if present in the DOM
+  const inputToken = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
+  if (inputToken) return inputToken;
+
+  // 3. Fallback to meta tag if configured in base template
+  const metaToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+  if (metaToken) return metaToken;
+
+  return '';
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+  const selectAll = document.getElementById('selectAllCheckbox');
+  const rowCheckboxes = Array.from(document.querySelectorAll('.target-checkbox'));
+  const selectionBar = document.getElementById('selectionActionBar');
+  const selectionBanner = document.getElementById('selectionBanner');
+  const selectedBadge = document.getElementById('selectedCountBadge');
+  const deleteSelectedCount = document.getElementById('deleteSelectedCount');
+  const followupSelectedBtn = document.getElementById('followupSelectedBtn');
+  const followupSelectedCount = document.getElementById('followupSelectedCount');
+  const deselectAllBtn = document.getElementById('deselectAllBtn');
+  const deleteSelectedBtn = document.getElementById('deleteSelectedBtn');
+  const deleteAllBtn = document.getElementById('deleteAllBtn');
+  const selectAllMatchingLink = document.getElementById('selectAllMatchingLink');
+  const closeSelectionBanner = document.getElementById('closeSelectionBanner');
+
+  const bulkDeleteModalEl = document.getElementById('bulkDeleteModal');
+  const bulkDeleteModal = new bootstrap.Modal(bulkDeleteModalEl);
+  const modalDeleteCountText = document.getElementById('modalDeleteCountText');
+  const modalTargetList = document.getElementById('modalTargetList');
+  const confirmDeleteInput = document.getElementById('confirmDeleteInput') || document.getElementById('bulkDeleteConfirmInput');
+  const confirmDeleteSubmitBtn = document.getElementById('confirmDeleteSubmitBtn');
+
+  const bulkFollowupModalEl = document.getElementById('bulkFollowupModal');
+  const bulkFollowupModal = new bootstrap.Modal(bulkFollowupModalEl);
+  const modalFollowupCountText = document.getElementById('modalFollowupCountText');
+  const modalFollowupTargetList = document.getElementById('modalFollowupTargetList');
+  const hiddenFollowupInputs = document.getElementById('hiddenFollowupInputs');
+
+  // Relocate modal elements directly under document.body to prevent parent stacking contexts from trapping them
+  [bulkDeleteModalEl, bulkFollowupModalEl].forEach(el => {
+    if (el && el.parentElement !== document.body) {
+      document.body.appendChild(el);
+    }
+  });
+
+  // Global functions to close/open bulk delete modal cleanly
+  window.closeBulkDeleteModal = function () {
+    try {
+      bulkDeleteModal.hide();
+    } catch (_) {}
+    bulkDeleteModalEl.classList.remove('show');
+    bulkDeleteModalEl.style.display = 'none';
+    document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+    document.body.classList.remove('modal-open');
+    document.body.style.removeProperty('padding-right');
+    document.body.style.removeProperty('overflow');
+    resetDeleteModalUI();
+  };
+
+  window.openBulkDeleteModal = function () {
+    bulkDeleteModalEl.style.zIndex = '9999';
+    try {
+      bulkDeleteModal.show();
+    } catch (_) {
+      bulkDeleteModalEl.style.display = 'block';
+      bulkDeleteModalEl.classList.add('show');
+      document.body.classList.add('modal-open');
+    }
+    setTimeout(() => {
+      if (confirmDeleteInput) confirmDeleteInput.focus();
+    }, 60);
+  };
+
+  let isAllMatchingSelected = false;
+  let currentDeleteMode = 'selected'; // 'selected' or 'all'
+
+  function updateSelectionState() {
+    const selected = rowCheckboxes.filter(cb => cb.checked);
+    const count = selected.length;
+    const totalVisible = rowCheckboxes.length;
+
+    if (count > 0) {
+      selectionBar.classList.remove('d-none');
+      selectedBadge.textContent = count + ' selected';
+      deleteSelectedCount.textContent = count;
+      const screenSelectedCount = document.getElementById('screenSelectedCount');
+      if (screenSelectedCount) screenSelectedCount.textContent = count;
+      const screenBtnText = document.getElementById('screenRelevancyBtnText');
+      if (screenBtnText) screenBtnText.textContent = `🔍 Check Relevancy (${count} Selected)`;
+
+      const dueCount = selected.filter(cb => cb.dataset.followupDue === '1').length;
+      if (dueCount > 0) {
+        followupSelectedBtn.classList.remove('d-none');
+        followupSelectedCount.textContent = dueCount;
+      } else {
+        followupSelectedBtn.classList.add('d-none');
+      }
+
+      if (count === totalVisible && totalVisible > 0) {
+        selectAll.checked = true;
+        selectAll.indeterminate = false;
+        selectionBanner.classList.remove('d-none');
+        document.getElementById('visibleSelectedCount').textContent = count;
+      } else {
+        selectAll.checked = false;
+        selectAll.indeterminate = true;
+        selectionBanner.classList.add('d-none');
+      }
+    } else {
+      selectionBar.classList.add('d-none');
+      selectionBanner.classList.add('d-none');
+      selectAll.checked = false;
+      selectAll.indeterminate = false;
+      isAllMatchingSelected = false;
+      const screenBtnText = document.getElementById('screenRelevancyBtnText');
+      if (screenBtnText) screenBtnText.textContent = '🔍 Check Relevancy with AI';
+      const screenSelectedCount = document.getElementById('screenSelectedCount');
+      if (screenSelectedCount) screenSelectedCount.textContent = 0;
+    }
+  }
+
+  if (selectAll) {
+    selectAll.addEventListener('change', function () {
+      const checked = selectAll.checked;
+      rowCheckboxes.forEach(cb => { cb.checked = checked; });
+      isAllMatchingSelected = false;
+      updateSelectionState();
+    });
+  }
+
+  rowCheckboxes.forEach(cb => {
+    cb.addEventListener('change', function () {
+      isAllMatchingSelected = false;
+      updateSelectionState();
+    });
+  });
+
+  if (deselectAllBtn) {
+    deselectAllBtn.addEventListener('click', function () {
+      rowCheckboxes.forEach(cb => { cb.checked = false; });
+      if (selectAll) selectAll.checked = false;
+      isAllMatchingSelected = false;
+      updateSelectionState();
+    });
+  }
+
+  if (selectAllMatchingLink) {
+    selectAllMatchingLink.addEventListener('click', function (e) {
+      e.preventDefault();
+      isAllMatchingSelected = true;
+      selectionBanner.innerHTML = '<span><i class="bi bi-check-all me-1"></i>All <strong>{{ page_obj.paginator.count|default:clients|length }}</strong> matching targets in database selected.</span>';
+      selectedBadge.textContent = 'All {{ page_obj.paginator.count|default:clients|length }} selected';
+      deleteSelectedCount.textContent = '{{ page_obj.paginator.count|default:clients|length }}';
+    });
+  }
+
+  if (closeSelectionBanner) {
+    closeSelectionBanner.addEventListener('click', function () {
+      selectionBanner.classList.add('d-none');
+    });
+  }
+
+  function sanitizeText(str) {
+    if (!str) return '';
+    try {
+      if (str.indexOf('\\u') !== -1) {
+        str = JSON.parse(`"${str.replace(/"/g, '\\"')}"`);
+      }
+    } catch (e) {}
+    return str;
+  }
+
+  function showToastNotification(message, type = 'success') {
+    const toastContainer = document.getElementById('dashboardToastContainer');
+    if (!toastContainer) return;
+    const toastEl = document.createElement('div');
+    toastEl.className = `alert alert-${type} alert-dismissible fade show shadow-sm py-2 px-3 small mb-3`;
+    toastEl.innerHTML = `<i class="bi bi-check-circle-fill me-2"></i>${message}<button type="button" class="btn-close btn-close-sm" data-bs-dismiss="alert" aria-label="Close"></button>`;
+    toastContainer.appendChild(toastEl);
+    setTimeout(() => {
+      toastEl.classList.remove('show');
+      setTimeout(() => toastEl.remove(), 250);
+    }, 4000);
+  }
+
+  function resetDeleteModalUI() {
+    confirmDeleteSubmitBtn.disabled = true;
+    confirmDeleteSubmitBtn.innerHTML = '<i class="bi bi-trash3-fill me-1"></i>Permanently Delete';
+    confirmDeleteInput.disabled = false;
+    confirmDeleteInput.value = '';
+    const cancelBtn = bulkDeleteModalEl.querySelector('[data-bs-dismiss="modal"]');
+    if (cancelBtn) cancelBtn.disabled = false;
+    const closeBtn = bulkDeleteModalEl.querySelector('.btn-close');
+    if (closeBtn) closeBtn.disabled = false;
+  }
+
+  function renderPreviewList(items, totalCount, isAllMatching) {
+    modalTargetList.innerHTML = '';
+    if (isAllMatching) {
+      const alertDiv = document.createElement('div');
+      alertDiv.className = 'text-danger fw-semibold small py-1';
+      alertDiv.textContent = `All ${totalCount} targets matching current filters will be permanently removed.`;
+      modalTargetList.appendChild(alertDiv);
+      return;
+    }
+
+    const ul = document.createElement('ul');
+    ul.className = 'list-unstyled mb-0 small text-secondary';
+    const maxPreview = 5;
+    const previewItems = items.slice(0, maxPreview);
+    const remaining = items.length - maxPreview;
+
+    previewItems.forEach(cb => {
+      const li = document.createElement('li');
+      li.className = 'py-1 text-truncate';
+      const name = sanitizeText(cb.dataset.name || 'Unknown');
+      const company = sanitizeText(cb.dataset.company || 'Unknown');
+      li.textContent = `• ${name} (${company})`;
+      ul.appendChild(li);
+    });
+
+    if (remaining > 0) {
+      const moreLi = document.createElement('li');
+      moreLi.className = 'py-1 fw-medium text-muted fst-italic';
+      moreLi.textContent = `+ ${remaining} more contact${remaining === 1 ? '' : 's'}`;
+      ul.appendChild(moreLi);
+    }
+
+    modalTargetList.appendChild(ul);
+  }
+
+  // Delete Selected Click
+  if (deleteSelectedBtn) {
+    deleteSelectedBtn.addEventListener('click', function () {
+      currentDeleteMode = isAllMatchingSelected ? 'all' : 'selected';
+      const selected = rowCheckboxes.filter(cb => cb.checked);
+      modalDeleteCountText.textContent = isAllMatchingSelected
+        ? 'All {{ page_obj.paginator.count|default:clients|length }} contacts'
+        : `${selected.length} contact${selected.length === 1 ? '' : 's'}`;
+
+      renderPreviewList(selected, '{{ page_obj.paginator.count|default:clients|length }}', isAllMatchingSelected);
+      resetDeleteModalUI();
+      bulkDeleteModal.show();
+    });
+  }
+
+  // Delete All Click
+  if (deleteAllBtn) {
+    deleteAllBtn.addEventListener('click', function () {
+      currentDeleteMode = 'all';
+      modalDeleteCountText.textContent = 'All {{ page_obj.paginator.count|default:clients|length }} contact(s)';
+      renderPreviewList([], '{{ page_obj.paginator.count|default:clients|length }}', true);
+      resetDeleteModalUI();
+      bulkDeleteModal.show();
+    });
+  }
+
+  // Ensure backdrop has lower z-index and focus input when modal shown
+  bulkDeleteModalEl.addEventListener('shown.bs.modal', function () {
+    bulkDeleteModalEl.style.zIndex = '9999';
+    document.querySelectorAll('.modal-backdrop').forEach(el => {
+      el.style.zIndex = '9990';
+    });
+    setTimeout(() => {
+      if (confirmDeleteInput) confirmDeleteInput.focus();
+    }, 50);
+  });
+
+  // Modal hidden cleanup to ensure backdrop never lingers or locks window
+  bulkDeleteModalEl.addEventListener('hidden.bs.modal', function () {
+    resetDeleteModalUI();
+    document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+    document.body.classList.remove('modal-open');
+    document.body.style.removeProperty('padding-right');
+    document.body.style.removeProperty('overflow');
+  });
+
+  // Dismiss on clicking outside the modal dialog card
+  bulkDeleteModalEl.addEventListener('click', function (e) {
+    if (e.target === bulkDeleteModalEl) {
+      closeBulkDeleteModal();
+    }
+  });
+
+  // Dismiss on Escape key
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && bulkDeleteModalEl.classList.contains('show')) {
+      closeBulkDeleteModal();
+    }
+  });
+
+  // Safety confirmation validation
+  confirmDeleteInput.addEventListener('input', function () {
+    confirmDeleteSubmitBtn.disabled = (this.value.trim().toUpperCase() !== 'DELETE');
+  });
+
+  confirmDeleteInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !confirmDeleteSubmitBtn.disabled) {
+      e.preventDefault();
+      confirmDeleteSubmitBtn.click();
+    }
+  });
+
+  // Execute Deletion Asynchronously
+  confirmDeleteSubmitBtn.addEventListener('click', function () {
+    confirmDeleteSubmitBtn.disabled = true;
+    confirmDeleteSubmitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Deleting...';
+
+    const cancelBtn = bulkDeleteModalEl.querySelector('[data-bs-dismiss="modal"]');
+    if (cancelBtn) cancelBtn.disabled = true;
+    const closeBtn = bulkDeleteModalEl.querySelector('.btn-close');
+    if (closeBtn) closeBtn.disabled = true;
+    confirmDeleteInput.disabled = true;
+
+    const selectedIds = rowCheckboxes.filter(cb => cb.checked).map(cb => parseInt(cb.value, 10));
+    const payload = {
+      delete_all: currentDeleteMode === 'all',
+      target_ids: selectedIds,
+      filter_params: {
+        q: '{{ search_query|default:""|escapejs }}',
+        track: '{{ target_type_filter|default:""|escapejs }}',
+        status: '{{ active_filter|default:""|escapejs }}'
+      }
+    };
+
+    fetch('{% url "outreach:bulk_delete_contacts" %}', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': '{{ csrf_token }}',
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: JSON.stringify(payload)
+    })
+    .then(res => {
+      if (!res.ok) {
+        return res.json().then(d => { throw new Error(d.error || `Server returned error ${res.status}`); });
+      }
+      return res.json();
+    })
+    .then(data => {
+      if (data.success) {
+        bulkDeleteModal.hide();
+        resetDeleteModalUI();
+
+        if (currentDeleteMode === 'all') {
+          const tbody = document.querySelector('table tbody');
+          if (tbody) {
+            tbody.innerHTML = '<tr><td colspan="10" class="text-center empty-state py-5 text-muted"><i class="bi bi-stars fs-2 d-block mb-2"></i>No targets match the current filters.</td></tr>';
+          }
+          const visibleBadge = document.querySelector('.card-header .badge');
+          if (visibleBadge) visibleBadge.textContent = '0 visible';
+          rowCheckboxes.forEach(cb => { cb.checked = false; });
+          updateSelectionState();
+          showToastNotification(data.message || 'All matching contacts deleted.', 'success');
+        } else {
+          selectedIds.forEach(id => {
+            const cb = document.querySelector(`.target-checkbox[value="${id}"]`);
+            if (cb) {
+              const tr = cb.closest('tr');
+              if (tr) tr.remove();
+            }
+          });
+
+          // Refresh the rowCheckboxes array references
+          const remainingCheckboxes = Array.from(document.querySelectorAll('.target-checkbox'));
+          const visibleBadge = document.querySelector('.card-header .badge');
+          if (visibleBadge) visibleBadge.textContent = `${remainingCheckboxes.length} visible`;
+
+          if (remainingCheckboxes.length === 0) {
+            const tbody = document.querySelector('table tbody');
+            if (tbody) {
+              tbody.innerHTML = '<tr><td colspan="10" class="text-center empty-state py-5 text-muted"><i class="bi bi-stars fs-2 d-block mb-2"></i>No targets match the current filters.</td></tr>';
+            }
+          }
+          updateSelectionState();
+          showToastNotification(data.message || `Deleted ${selectedIds.length} contact(s).`, 'success');
+        }
+      } else {
+        alert('Deletion error: ' + (data.error || 'Operation failed.'));
+        resetDeleteModalUI();
+      }
+    })
+    .catch(err => {
+      alert('Error during deletion: ' + err.message);
+      resetDeleteModalUI();
+    });
+  });
+
+  // Follow-up Selected Click
+  if (followupSelectedBtn) {
+    followupSelectedBtn.addEventListener('click', function () {
+      const selectedDue = rowCheckboxes.filter(cb => cb.checked && cb.dataset.followupDue === '1');
+      modalFollowupCountText.textContent = selectedDue.length + ' contacts';
+
+      let listHtml = selectedDue.map(cb => `<div>• <strong>${cb.dataset.name}</strong> (${cb.dataset.company})</div>`).join('');
+      modalFollowupTargetList.innerHTML = listHtml;
+
+      hiddenFollowupInputs.innerHTML = selectedDue.map(cb => `<input type="hidden" name="selected_targets" value="${cb.value}">`).join('');
+      bulkFollowupModal.show();
+    });
+  }
+
+  // Purge Bounced Modal Helpers
+  const purgeBouncedModalEl = document.getElementById('purgeBouncedModal');
+  const purgeBouncedModal = purgeBouncedModalEl ? new bootstrap.Modal(purgeBouncedModalEl) : null;
+  if (purgeBouncedModalEl && purgeBouncedModalEl.parentElement !== document.body) {
+    document.body.appendChild(purgeBouncedModalEl);
+  }
+
+  window.openPurgeBouncedModal = function () {
+    if (purgeBouncedModal) {
+      purgeBouncedModalEl.style.zIndex = '9999';
+      purgeBouncedModal.show();
+    }
+  };
+
+  window.closePurgeBouncedModal = function () {
+    if (purgeBouncedModal) {
+      purgeBouncedModal.hide();
+    }
+  };
+
+  window.executePurgeBouncedContacts = function () {
+    const btn = document.getElementById('confirmPurgeBouncedBtn');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Purging...';
+    }
+
+    fetch('{% url "outreach:purge_bounced_contacts" %}', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCsrfToken(),
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (purgeBouncedModal) purgeBouncedModal.hide();
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-trash3-fill me-1"></i>Delete All Bounced';
+      }
+      if (data.success) {
+        showToastNotification(data.message || 'Purged bounced contacts.', 'success');
+        setTimeout(() => { window.location.reload(); }, 1200);
+      } else {
+        alert('Purge error: ' + (data.error || 'Failed to purge bounced contacts.'));
+      }
+    })
+    .catch(err => {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-trash3-fill me-1"></i>Delete All Bounced';
+      }
+      alert('Network error while purging: ' + err.message);
+    });
+  };
+
+  // ---------------------------------------------------------------------------
+  // Unified Sticky Top-of-Tab Active Task & Campaign Progress Tracker
+  // ---------------------------------------------------------------------------
+  window.activeTaskPaused = false;
+  window.remainingOutreachQueue = [];
+
+  window.updateActiveTrackerBar = function (opts = {}) {
+    const bar = document.getElementById('activeTaskTrackerBar');
+    const spinner = document.getElementById('trackerSpinner');
+    const titleEl = document.getElementById('trackerTitle');
+    const statusEl = document.getElementById('trackerStatusText');
+    const badgeEl = document.getElementById('trackerCounterBadge');
+    const pauseBtn = document.getElementById('trackerPauseBtn');
+    const pBar = document.getElementById('trackerProgressBar');
+    const microLog = document.getElementById('trackerMicroLog');
+
+    if (bar && opts.show !== false) {
+      bar.classList.remove('hidden');
+      bar.classList.remove('d-none');
+    }
+    if (titleEl && opts.title !== undefined) titleEl.textContent = opts.title;
+    if (statusEl && opts.statusText !== undefined) statusEl.textContent = opts.statusText;
+    if (badgeEl && opts.counterText !== undefined) badgeEl.textContent = opts.counterText;
+    if (pBar && opts.percent !== undefined) {
+      const clamped = Math.max(0, Math.min(100, Math.round(opts.percent)));
+      pBar.style.width = clamped + '%';
+    }
+    if (microLog && opts.microLog !== undefined) microLog.textContent = opts.microLog;
+    if (spinner && opts.spinning !== undefined) {
+      if (opts.spinning) {
+        spinner.classList.remove('d-none');
+        spinner.classList.remove('hidden');
+      } else {
+        spinner.classList.add('d-none');
+        spinner.classList.add('hidden');
+      }
+    }
+    if (pauseBtn && opts.showPause !== undefined) {
+      if (opts.showPause) {
+        pauseBtn.classList.remove('d-none');
+        pauseBtn.classList.remove('hidden');
+      } else {
+        pauseBtn.classList.add('d-none');
+        pauseBtn.classList.add('hidden');
+      }
+    }
+  };
+
+  window.pauseActiveTask = function () {
+    const pauseBtn = document.getElementById('trackerPauseBtn');
+    window.activeTaskPaused = !window.activeTaskPaused;
+    if (window.activeTaskPaused) {
+      if (pauseBtn) pauseBtn.textContent = '▶️ Resume Queue';
+      window.updateActiveTrackerBar({
+        statusText: '⏸ Queue Paused. Click Resume Queue to continue.',
+        spinning: false
+      });
+    } else {
+      if (pauseBtn) pauseBtn.textContent = '⏸ Pause Queue';
+      if (window.remainingOutreachQueue && window.remainingOutreachQueue.length > 0) {
+        const toResume = window.remainingOutreachQueue.slice();
+        window.remainingOutreachQueue = [];
+        window.runChunkedOutreachQueue(toResume);
+      }
+    }
+  };
+
+  // Global execution flags to prevent duplicate send dispatches and concurrent queue execution
+  let isDispatching = false;
+  let isQueueRunning = false;
+
+  // Global helper to prevent double form submission across all forms
+  window.preventDoubleSubmit = function (formElement, event) {
+    if (formElement.dataset.submitting === 'true') {
+      if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return false;
+    }
+    formElement.dataset.submitting = 'true';
+    const submitBtn = formElement.querySelector('button[type="submit"], input[type="submit"]');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.classList.add('opacity-50', 'pointer-events-none');
+      const origHtml = submitBtn.innerHTML;
+      submitBtn.dataset.originalHtml = origHtml;
+      submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Processing...';
+    }
+    return true;
+  };
+
+  // Helper to update a single target row to "Initial Sent" in the live DOM
+  window.updateRowToSent = function (targetId, data) {
+    const statusBadge = document.getElementById(`status-badge-${targetId}`);
+    if (statusBadge) {
+      statusBadge.className = 'badge text-bg-info status-badge';
+      statusBadge.innerHTML = '<i class="bi bi-send me-1"></i>✈️ Initial Sent';
+    }
+    const lastContactedCell = document.getElementById(`last-contacted-${targetId}`);
+    if (lastContactedCell) {
+      lastContactedCell.textContent = (data && data.last_contacted_display) ? data.last_contacted_display : 'Just now';
+    }
+    const rowSendBtn = document.getElementById(`send-row-btn-${targetId}`);
+    if (rowSendBtn) {
+      rowSendBtn.remove();
+    }
+    // Decrement recovery banner counter if visible
+    const countSpan = document.getElementById('strandedSendingCountText');
+    const btnCountSpan = document.getElementById('resumeQueueBtnCount');
+    if (countSpan) {
+      const cur = Math.max(0, parseInt(countSpan.textContent || '0', 10) - 1);
+      countSpan.textContent = cur;
+      if (btnCountSpan) btnCountSpan.textContent = cur;
+      if (cur === 0) {
+        const banner = document.getElementById('queueRecoveryBanner');
+        if (banner) banner.classList.add('d-none');
+      }
+    }
+  };
+
+  // Direct single target email dispatch with strict button-disabling & double-click guard
+  window.sendTargetEmail = async function (targetId, buttonElement, contactName, companyName) {
+    if (isDispatching) return;
+    isDispatching = true;
+
+    if (buttonElement) {
+      buttonElement.disabled = true;
+      buttonElement.classList.add('opacity-50', 'pointer-events-none');
+      buttonElement.dataset.originalHtml = buttonElement.innerHTML;
+      buttonElement.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
+    }
+
+    try {
+      const response = await fetch(`/api/targets/${targetId}/send/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({ target_id: targetId })
+      });
+      const data = await response.json();
+
+      if (data.success) {
+        window.updateRowToSent(targetId, data);
+        showToastNotification(`✅ Sent to ${data.contact_person || contactName || 'Contact'} (${data.company_name || companyName || ''})`, 'success');
+      } else {
+        const errorMsg = data.error || 'Failed to dispatch email.';
+        showToastNotification(errorMsg, 'danger');
+        if (buttonElement && !data.already_sent && !data.in_progress) {
+          buttonElement.disabled = false;
+          buttonElement.classList.remove('opacity-50', 'pointer-events-none');
+          buttonElement.innerHTML = buttonElement.dataset.originalHtml || '<i class="bi bi-send-check-fill"></i>';
+        } else if (data.already_sent) {
+          window.updateRowToSent(targetId, data);
+        }
+      }
+    } catch (err) {
+      showToastNotification('Network error dispatching email: ' + err.message, 'danger');
+      if (buttonElement) {
+        buttonElement.disabled = false;
+        buttonElement.classList.remove('opacity-50', 'pointer-events-none');
+        buttonElement.innerHTML = buttonElement.dataset.originalHtml || '<i class="bi bi-send-check-fill"></i>';
+      }
+    } finally {
+      isDispatching = false;
+    }
+  };
+
+  // Chunked Single-Target Outreach Execution (Resume Old Queue & Individual Send)
+  window.runChunkedOutreachQueue = async function (targets) {
+    if (isQueueRunning) {
+      showToastNotification('An outreach queue is already running.', 'warning');
+      return;
+    }
+    if (!targets || targets.length === 0) {
+      showToastNotification('No pending outreach targets in queue.', 'info');
+      return;
+    }
+
+    isQueueRunning = true;
+    const resumeBtn = document.getElementById('resumeQueueBtn');
+    if (resumeBtn) {
+      resumeBtn.disabled = true;
+      resumeBtn.classList.add('opacity-50', 'pointer-events-none');
+    }
+
+    window.activeTaskPaused = false;
+    const pauseBtn = document.getElementById('trackerPauseBtn');
+    if (pauseBtn) pauseBtn.textContent = '⏸ Pause Queue';
+
+    const total = targets.length;
+    let completed = 0;
+    let sentCount = 0;
+    let failedCount = 0;
+
+    window.updateActiveTrackerBar({
+      show: true,
+      title: '🚀 Active Campaign Outreach',
+      statusText: `Preparing ${total} target(s) for sequential dispatch...`,
+      counterText: `0 / ${total} (0%)`,
+      percent: 0,
+      microLog: 'Starting sequential outreach queue...',
+      spinning: true,
+      showPause: true
+    });
+
+    for (let i = 0; i < total; i++) {
+      if (window.activeTaskPaused) {
+        window.remainingOutreachQueue = targets.slice(i);
+        window.updateActiveTrackerBar({
+          statusText: `⏸ Paused after ${completed} of ${total} (${window.remainingOutreachQueue.length} remaining in queue).`,
+          spinning: false
+        });
+        return;
+      }
+
+      const tgt = targets[i];
+      const tgtId = tgt.id || tgt.target_id;
+      const tgtName = tgt.contact_person || tgt.name || `Target #${tgtId}`;
+      const tgtCompany = tgt.company_name || tgt.company || 'Institution';
+
+      window.updateActiveTrackerBar({
+        statusText: `Drafting & sending to ${tgtName} (${tgtCompany})...`,
+        microLog: `[${i + 1}/${total}] Connecting to Vertex AI & SMTP for ${tgtName}...`,
+        spinning: true
+      });
+
+      const rowSendBtn = document.getElementById(`send-row-btn-${tgtId}`);
+      if (rowSendBtn) {
+        rowSendBtn.disabled = true;
+        rowSendBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
+      }
+
+      try {
+        const res = await fetch('/api/campaign/send-next/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrfToken(),
+            'X-Requested-With': 'XMLHttpRequest'
+          },
+          body: JSON.stringify({ target_id: tgtId })
+        });
+        const data = await res.json();
+        completed++;
+        const pct = Math.round((completed / total) * 100);
+
+        if (data.success) {
+          sentCount++;
+          window.updateActiveTrackerBar({
+            counterText: `${completed} / ${total} (${pct}%)`,
+            percent: pct,
+            microLog: `✅ Sent to ${data.contact_person || tgtName} (${data.company_name || tgtCompany}) — Subject: ${data.subject || 'Outreach'}`
+          });
+
+          // Live DOM Row Update: Flip 'Sending' -> '✈️ Initial Sent' and 'Last Contacted' -> Today
+          const statusBadge = document.getElementById(`status-badge-${tgtId}`);
+          if (statusBadge) {
+            statusBadge.className = 'badge text-bg-info status-badge';
+            statusBadge.innerHTML = '<i class="bi bi-send me-1"></i>✈️ Initial Sent';
+          }
+          const lastContactedCell = document.getElementById(`last-contacted-${tgtId}`);
+          if (lastContactedCell) {
+            lastContactedCell.textContent = data.last_contacted_display || 'Just now';
+          }
+          if (rowSendBtn) {
+            rowSendBtn.remove();
+          }
+
+          // Decrement recovery banner counter if visible
+          const countSpan = document.getElementById('strandedSendingCountText');
+          const btnCountSpan = document.getElementById('resumeQueueBtnCount');
+          if (countSpan) {
+            const cur = Math.max(0, parseInt(countSpan.textContent || '0', 10) - 1);
+            countSpan.textContent = cur;
+            if (btnCountSpan) btnCountSpan.textContent = cur;
+            if (cur === 0) {
+              const banner = document.getElementById('queueRecoveryBanner');
+              if (banner) banner.classList.add('d-none');
+            }
+          }
+        } else {
+          failedCount++;
+          const errMsg = data.error || 'SMTP or generation error';
+          window.updateActiveTrackerBar({
+            counterText: `${completed} / ${total} (${pct}%)`,
+            percent: pct,
+            microLog: `⚠️ Failed for ${tgtName}: ${errMsg}`
+          });
+          if (rowSendBtn) {
+            rowSendBtn.disabled = false;
+            rowSendBtn.innerHTML = '<i class="bi bi-send-check-fill"></i>';
+          }
+        }
+      } catch (err) {
+        completed++;
+        failedCount++;
+        const pct = Math.round((completed / total) * 100);
+        window.updateActiveTrackerBar({
+          counterText: `${completed} / ${total} (${pct}%)`,
+          percent: pct,
+          microLog: `❌ Network error for ${tgtName}: ${err.message}`
+        });
+        if (rowSendBtn) {
+          rowSendBtn.disabled = false;
+          rowSendBtn.innerHTML = '<i class="bi bi-send-check-fill"></i>';
+        }
+      }
+    }
+
+    window.updateActiveTrackerBar({
+      statusText: `Queue Complete! ${sentCount} sent, ${failedCount} failed.`,
+      counterText: `${completed} / ${total} (100%)`,
+      percent: 100,
+      spinning: false,
+      showPause: false
+    });
+    isQueueRunning = false;
+    if (resumeBtn) {
+      resumeBtn.disabled = false;
+      resumeBtn.classList.remove('opacity-50', 'pointer-events-none');
+    }
+    showToastNotification(`Outreach queue finished: ${sentCount} email(s) sent.`, sentCount > 0 ? 'success' : 'warning');
+  };
+
+  window.resumeInterruptedQueue = async function () {
+    if (isQueueRunning) return;
+    const resumeBtn = document.getElementById('resumeQueueBtn');
+    if (resumeBtn) {
+      resumeBtn.disabled = true;
+      resumeBtn.classList.add('opacity-50', 'pointer-events-none');
+    }
+
+    try {
+      const res = await fetch('/api/campaign/resume-queue/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      });
+      const data = await res.json();
+      const targets = data.targets || [];
+      if (targets.length === 0) {
+        if (resumeBtn) {
+          resumeBtn.disabled = false;
+          resumeBtn.classList.remove('opacity-50', 'pointer-events-none');
+        }
+        showToastNotification('No interrupted "Sending" contacts found.', 'info');
+        const banner = document.getElementById('queueRecoveryBanner');
+        if (banner) banner.classList.add('d-none');
+        return;
+      }
+      await window.runChunkedOutreachQueue(targets);
+    } catch (err) {
+      if (resumeBtn) {
+        resumeBtn.disabled = false;
+        resumeBtn.classList.remove('opacity-50', 'pointer-events-none');
+      }
+      showToastNotification('Could not resume queue: ' + err.message, 'danger');
+    }
+  };
+
+  window.resetSendingToReady = async function () {
+    const unlockBtn = document.getElementById('unlockSendingBtn');
+    if (unlockBtn) unlockBtn.disabled = true;
+
+    try {
+      const res = await fetch('/api/campaign/unlock-sending/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      });
+      const data = await res.json();
+      if (unlockBtn) unlockBtn.disabled = false;
+      if (data.success) {
+        const banner = document.getElementById('queueRecoveryBanner');
+        if (banner) banner.classList.add('d-none');
+        showToastNotification(data.message || `Unlocked ${data.unlocked_count} contact(s).`, 'success');
+        setTimeout(() => { window.location.reload(); }, 900);
+      } else {
+        showToastNotification('Could not unlock contacts: ' + (data.error || 'Unknown error'), 'danger');
+      }
+    } catch (err) {
+      if (unlockBtn) unlockBtn.disabled = false;
+      showToastNotification('Network error unlocking contacts: ' + err.message, 'danger');
+    }
+  };
+
+  window.sendSingleTarget = function (targetId, contactName, companyName, buttonElement, event) {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    const btn = buttonElement || document.getElementById(`send-row-btn-${targetId}`);
+    window.sendTargetEmail(targetId, btn, contactName, companyName);
+  };
+
+  // ---------------------------------------------------------------------------
+  // Sync Inbox Replies & Bounces with Real-Time Status Bar
+  // ---------------------------------------------------------------------------
+  window.startInboxSync = window.triggerInboxSync = async function (options = {}) {
+    const rescanWarmLeads = Boolean(options && options.rescanWarmLeads);
+    const selectId = (options && options.lookbackSelectId) || 'syncLookbackSelect';
+    const buttonId = (options && options.buttonId) || 'syncInboxBtn';
+    const btn = document.getElementById(buttonId) || document.getElementById('syncInboxBtn');
+    const icon = document.getElementById('syncInboxIcon');
+    const spinner = document.getElementById('syncSpinner');
+    const selectEl = document.getElementById(selectId) || document.getElementById('syncLookbackSelect');
+    const lookbackDays = selectEl ? parseInt(selectEl.value, 10) : 7;
+    const lookbackLabel = selectEl && selectEl.options[selectEl.selectedIndex]
+      ? selectEl.options[selectEl.selectedIndex].text
+      : 'Last 7 days';
+    if (btn) btn.disabled = true;
+    if (!rescanWarmLeads) {
+      if (icon) icon.classList.add('spin-animation');
+      if (spinner) spinner.classList.remove('d-none');
+    }
+
+    // Step 1 (15%): Reveal tracker bar and connect to IMAP
+    window.updateActiveTrackerBar({
+      show: true,
+      title: rescanWarmLeads
+        ? `🔍 Rescanning All Mail for Warm Leads (${lookbackLabel})...`
+        : `📬 Syncing All Mail (${lookbackLabel})...`,
+      statusText: 'Connecting to IMAP server (imap.gmail.com:993)...',
+      counterText: '15%',
+      percent: 15,
+      microLog: 'Authenticating local mailbox credentials...',
+      spinning: true,
+      showPause: false
+    });
+
+    try {
+      // Step 2 (40%): Fetch exact UID list from [Gmail]/All Mail
+      window.updateActiveTrackerBar({
+        statusText: `Querying IMAP UIDs in [Gmail]/All Mail (${lookbackLabel})...`,
+        counterText: '40%',
+        percent: 40,
+        microLog: `Querying ${lookbackLabel} of UIDs in [Gmail]/All Mail...`
+      });
+
+      const initRes = await fetch('/api/sync-inbox/init/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({ lookback_days: lookbackDays })
+      });
+      const initData = await initRes.json();
+
+      if (!initRes.ok || initData.status === 'error') {
+        const errMsg = initData.error || 'Check mailbox settings';
+        window.updateActiveTrackerBar({
+          statusText: `Inbox sync notice: ${errMsg}`,
+          counterText: 'Error',
+          percent: 100,
+          microLog: errMsg,
+          spinning: false
+        });
+        if (btn) btn.disabled = false;
+        if (icon) icon.classList.remove('spin-animation');
+        if (spinner) spinner.classList.add('d-none');
+        showToastNotification('Inbox sync notice: ' + errMsg, 'warning');
+        return;
+      }
+
+      const uids = initData.uids || initData.msg_nums || [];
+      const folder = initData.folder || '"[Gmail]/All Mail"';
+      const totalMsgs = typeof initData.total === 'number' ? initData.total : uids.length;
+
+      // Zero-message short-circuit: do NOT run dummy batches
+      if (totalMsgs === 0) {
+        const zeroMsg = 'No new messages found in selected window';
+        window.updateActiveTrackerBar({
+          statusText: zeroMsg,
+          counterText: '0 / 0 (100%)',
+          percent: 100,
+          microLog: `0 messages matched (${lookbackLabel}) in ${folder}.`,
+          spinning: false
+        });
+        if (btn) btn.disabled = false;
+        if (icon) icon.classList.remove('spin-animation');
+        if (spinner) spinner.classList.add('d-none');
+        showToastNotification(zeroMsg, 'info');
+        return;
+      }
+
+      let scanned = 0;
+      let totalReplies = 0;
+      let totalBounces = 0;
+      let totalWarmLeads = 0;
+      const chunkSize = 30;
+
+      // Step 3 (40% -> 90%): Process messages in chunks of 30 with exact denominator
+      for (let i = 0; i < totalMsgs; i += chunkSize) {
+        const chunk = uids.slice(i, i + chunkSize);
+        const rangeEnd = Math.min(scanned + chunk.length, totalMsgs);
+        const stepPct = 40 + Math.round((rangeEnd / Math.max(1, totalMsgs)) * 50);
+
+        window.updateActiveTrackerBar({
+          statusText: `Scanning message ${rangeEnd} of ${totalMsgs} | ${totalReplies} replies found | ${totalBounces} bounces tagged...`,
+          counterText: `${rangeEnd} / ${totalMsgs} (${stepPct}%)`,
+          percent: stepPct,
+          microLog: `Inspecting batch ${Math.floor(i / chunkSize) + 1} (${chunk.length} UIDs)...`
+        });
+
+        const chunkRes = await fetch('/api/sync-inbox/chunk/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrfToken(),
+            'X-Requested-With': 'XMLHttpRequest'
+          },
+          body: JSON.stringify({
+            uids: chunk,
+            folder: folder,
+            rescan_warm_leads: rescanWarmLeads
+          })
+        });
+        const chunkData = await chunkRes.json();
+        scanned += chunk.length;
+        totalReplies += (chunkData.replies || 0);
+        totalBounces += (chunkData.bounces || 0);
+        totalWarmLeads += (chunkData.warm_leads || 0);
+
+        if (chunkData.details && chunkData.details.length > 0) {
+          chunkData.details.forEach(item => {
+            if (item.type === 'reply') {
+              window.updateActiveTrackerBar({
+                microLog: `🟢 [REPLY] ${item.name || item.email} — "${item.snippet || 'Reply detected'}"`
+              });
+              const badge = document.getElementById(`status-badge-${item.target_id}`);
+              if (badge) {
+                badge.className = 'badge text-bg-success status-badge';
+                badge.style.backgroundColor = '#059669';
+                badge.style.color = '#fff';
+                badge.innerHTML = '<i class="bi bi-reply-fill me-1"></i>🟢 Replied';
+              }
+            } else if (item.type === 'bounce') {
+              window.updateActiveTrackerBar({
+                microLog: `⛔ [BOUNCE] ${item.name || item.email} — ${item.reason || 'Undeliverable'}`
+              });
+              const badge = document.getElementById(`status-badge-${item.target_id}`);
+              if (badge) {
+                badge.className = 'badge status-badge text-white';
+                badge.style.backgroundColor = '#dc2626';
+                badge.innerHTML = '<i class="bi bi-slash-circle-fill me-1"></i>⛔ Bounced';
+              }
+            }
+          });
+        }
+      }
+
+      // Step 4 (100%): Sync Complete
+      const doneMsg = rescanWarmLeads
+        ? `Rescan Complete! Scanned ${scanned} / ${totalMsgs} messages (${totalReplies} new replies, ${totalWarmLeads} warm leads analyzed).`
+        : `Sync Complete! Updated ${totalReplies} replies and ${totalBounces} bounced contacts (${totalWarmLeads} warm leads).`;
+      window.updateActiveTrackerBar({
+        statusText: doneMsg,
+        counterText: `${scanned} / ${totalMsgs} (100%)`,
+        percent: 100,
+        microLog: `Scanned ${scanned} of ${totalMsgs} message(s) across ${folder}.`,
+        spinning: false
+      });
+
+      if (btn) btn.disabled = false;
+      if (icon) icon.classList.remove('spin-animation');
+      if (spinner) spinner.classList.add('d-none');
+      showToastNotification(doneMsg, 'success');
+
+      if (totalReplies > 0 || totalBounces > 0 || (rescanWarmLeads && totalWarmLeads > 0)) {
+        setTimeout(() => { window.location.reload(); }, 1200);
+      }
+    } catch (err) {
+      if (btn) btn.disabled = false;
+      if (icon) icon.classList.remove('spin-animation');
+      if (spinner) spinner.classList.add('d-none');
+      window.updateActiveTrackerBar({
+        statusText: `Sync network error: ${err.message}`,
+        counterText: 'Error',
+        spinning: false
+      });
+      showToastNotification('Sync network error: ' + err.message, 'danger');
+    }
+  };
+  window.syncInboxRepliesAndBounces = window.triggerInboxSync;
+
+  window.updateTargetOutcome = async function (targetId, outcome) {
+    if (!outcome) return;
+    try {
+      const res = await fetch(`/api/targets/${targetId}/update-outcome/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({ outcome: outcome })
+      });
+      const data = await res.json();
+      if (!res.ok || data.status !== 'success') {
+        showToastNotification('Failed to update outcome: ' + (data.error || 'Unknown error'), 'danger');
+        return;
+      }
+      const badgeWrap = document.getElementById(`outcome-badges-${targetId}`);
+      if (badgeWrap) {
+        if (data.reply_sentiment === 'Interested') {
+          badgeWrap.innerHTML = '<span class="badge text-bg-success rounded-pill mb-1">🔥 Interested</span>';
+        } else if (data.reply_sentiment === 'Positive') {
+          badgeWrap.innerHTML = '<span class="badge text-bg-info text-dark rounded-pill mb-1">✅ Positive</span>';
+        } else {
+          badgeWrap.innerHTML = '<span class="badge text-bg-danger rounded-pill mb-1">❌ Not Interested</span>';
+        }
+      }
+      const navCount = document.getElementById('navWarmLeadsCount');
+      if (navCount && typeof data.warm_leads_count === 'number') {
+        navCount.textContent = data.warm_leads_count;
+      }
+      showToastNotification(`Updated outcome to "${outcome}".`, 'success');
+    } catch (err) {
+      showToastNotification('Network error updating outcome: ' + err.message, 'danger');
+    }
+  };
+
+  window.rankWarmLeadsPriority = async function () {
+    const btn = document.getElementById('rankWarmLeadsBtn');
+    const spinner = document.getElementById('rankWarmLeadsSpinner');
+    if (btn) btn.disabled = true;
+    if (spinner) spinner.classList.remove('d-none');
+
+    let pct = 20;
+    window.updateActiveTrackerBar({
+      show: true,
+      title: '🏆 Ranking Interested & Positive Leads (gemini-4-hydrogen)...',
+      statusText: 'Evaluating research fit against your profile...',
+      counterText: '20%',
+      percent: pct,
+      microLog: 'Sending Interested & Positive leads to Gemini 4 Hydrogen...',
+      spinning: true,
+      showPause: false
+    });
+    const ticker = setInterval(() => {
+      pct = Math.min(88, pct + 8);
+      window.updateActiveTrackerBar({
+        percent: pct,
+        counterText: `${pct}%`,
+        statusText: 'Ranking professors by profile alignment & reply intent...'
+      });
+    }, 600);
+
+    try {
+      const res = await fetch('/api/leads/rank-priority/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({})
+      });
+      clearInterval(ticker);
+      const data = await res.json();
+      if (!res.ok || data.status === 'error') {
+        window.updateActiveTrackerBar({
+          statusText: 'Priority ranking error: ' + (data.error || 'Unknown error'),
+          counterText: 'Error',
+          percent: 100,
+          spinning: false
+        });
+        showToastNotification('Priority ranking error: ' + (data.error || 'Unknown error'), 'danger');
+      } else {
+        window.updateActiveTrackerBar({
+          statusText: data.message || `Ranked ${data.ranked_count || 0} warm leads.`,
+          counterText: '100%',
+          percent: 100,
+          spinning: false
+        });
+        showToastNotification(data.message || `Ranked ${data.ranked_count || 0} warm leads.`, 'success');
+        if ((data.ranked_count || 0) > 0) {
+          setTimeout(() => { window.location.reload(); }, 900);
+        }
+      }
+    } catch (err) {
+      clearInterval(ticker);
+      window.updateActiveTrackerBar({
+        statusText: 'Priority ranking network error: ' + err.message,
+        counterText: 'Error',
+        percent: 100,
+        spinning: false
+      });
+      showToastNotification('Priority ranking network error: ' + err.message, 'danger');
+    } finally {
+      if (btn) btn.disabled = false;
+      if (spinner) spinner.classList.add('d-none');
+    }
+  };
+
+  // Purge Irrelevant Modal Helpers
+  const purgeIrrelevantModalEl = document.getElementById('purgeIrrelevantModal');
+  const purgeIrrelevantModal = purgeIrrelevantModalEl ? new bootstrap.Modal(purgeIrrelevantModalEl) : null;
+  const purgeIrrelevantConfirmInput = document.getElementById('purgeIrrelevantConfirmInput');
+  if (purgeIrrelevantModalEl && purgeIrrelevantModalEl.parentElement !== document.body) {
+    document.body.appendChild(purgeIrrelevantModalEl);
+  }
+
+  window.openPurgeIrrelevantModal = function () {
+    if (purgeIrrelevantConfirmInput) purgeIrrelevantConfirmInput.value = '';
+    if (purgeIrrelevantModal) {
+      purgeIrrelevantModalEl.style.zIndex = '9999';
+      purgeIrrelevantModal.show();
+      setTimeout(() => {
+        if (purgeIrrelevantConfirmInput) purgeIrrelevantConfirmInput.focus();
+      }, 80);
+    }
+  };
+
+  window.closePurgeIrrelevantModal = function () {
+    if (purgeIrrelevantModal) {
+      purgeIrrelevantModal.hide();
+    }
+  };
+
+  window.executePurgeIrrelevantContacts = function () {
+    if (purgeIrrelevantConfirmInput && purgeIrrelevantConfirmInput.value.trim() !== 'DELETE') {
+      alert('Please type DELETE in capital letters to confirm.');
+      if (purgeIrrelevantConfirmInput) purgeIrrelevantConfirmInput.focus();
+      return;
+    }
+
+    const btn = document.getElementById('confirmPurgeIrrelevantBtn');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Purging...';
+    }
+
+    fetch('{% url "outreach:purge_irrelevant_targets" %}', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCsrfToken(),
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: JSON.stringify({ confirm: 'DELETE' })
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (purgeIrrelevantModal) purgeIrrelevantModal.hide();
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-trash3-fill me-1"></i>Delete All Irrelevant';
+      }
+      if (data.status === 'success') {
+        showToastNotification(data.message || 'Purged irrelevant contacts.', 'success');
+        setTimeout(() => { window.location.reload(); }, 1200);
+      } else {
+        alert('Purge error: ' + (data.error || 'Failed to purge irrelevant contacts.'));
+      }
+    })
+    .catch(err => {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-trash3-fill me-1"></i>Delete All Irrelevant';
+      }
+      alert('Network error while purging: ' + err.message);
+    });
+  };
+
+  // Relevancy Progress Modal Helpers
+  const relevanceModalEl = document.getElementById('relevanceModal');
+  if (relevanceModalEl && relevanceModalEl.parentElement !== document.body) {
+    document.body.appendChild(relevanceModalEl);
+  }
+
+  window.closeRelevanceModal = function() {
+    const modal = document.getElementById('relevanceModal');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.classList.add('d-none');
+      modal.style.display = 'none';
+    }
+  };
+
+  // Chunked Batch Execution & Dynamic Progress Runner (Drives BOTH #activeTaskTrackerBar and #relevanceModal)
+  async function startRelevanceScreening() {
+    const modal = document.getElementById('relevanceModal');
+    const pBar = document.getElementById('relevanceProgressBar');
+    const pText = document.getElementById('relevanceProgressText');
+    const pPercent = document.getElementById('relevanceProgressPercent');
+    const logs = document.getElementById('relevanceLiveLogs');
+    const closeBtn = document.getElementById('closeRelevanceModalBtn');
+    const spinner = modal ? modal.querySelector('.spinner-border') : null;
+
+    window.activeTaskPaused = false;
+    window.updateActiveTrackerBar({
+      show: true,
+      title: '🔍 AI Relevancy Screening',
+      statusText: 'Fetching eligible contacts (including Sending, Initial Sent, Draft, and Unsent)...',
+      counterText: '0 / 0 (0%)',
+      percent: 0,
+      microLog: 'Initializing Vertex AI Gemini relevancy batch screener...',
+      spinning: true,
+      showPause: true
+    });
+
+    if (modal) {
+      if (modal.parentElement !== document.body) {
+        document.body.appendChild(modal);
+      }
+      modal.classList.remove('hidden');
+      modal.classList.remove('d-none');
+      modal.style.display = 'flex';
+    }
+    if (spinner) {
+      spinner.classList.remove('d-none');
+    }
+    if (closeBtn) {
+      closeBtn.classList.add('hidden');
+      closeBtn.classList.add('d-none');
+    }
+    if (pBar) pBar.style.width = '0%';
+    if (pPercent) pPercent.textContent = '0%';
+    if (pText) pText.textContent = 'Fetching eligible contacts...';
+    if (logs) logs.innerHTML = '<div class="text-muted">Fetching eligible contacts...</div>';
+
+    // Check if user selected specific checkboxes
+    const selectedBoxes = Array.from(document.querySelectorAll('input[name="selected_targets"]:checked')).map(cb => cb.value);
+
+    try {
+      const initRes = await fetch('/api/targets/screen-relevance/init/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({ selected_ids: selectedBoxes })
+      });
+      const initData = await initRes.json();
+      const targetIds = initData.target_ids || [];
+
+      if (targetIds.length === 0) {
+        const emptyMsg = 'No eligible unchecked contacts found.';
+        if (pText) pText.textContent = emptyMsg;
+        if (logs) logs.innerHTML = '<div class="text-warning">Zero contacts matched screening scope (initial sent, sending, or unsent, without follow-ups).</div>';
+        if (spinner) spinner.classList.add('d-none');
+        if (closeBtn) {
+          closeBtn.classList.remove('hidden');
+          closeBtn.classList.remove('d-none');
+        }
+        window.updateActiveTrackerBar({
+          statusText: emptyMsg,
+          counterText: '0 / 0 (100%)',
+          percent: 100,
+          microLog: 'All eligible contacts have already been screened.',
+          spinning: false,
+          showPause: false
+        });
+        return;
+      }
+
+      const chunkSize = 15;
+      let completed = 0;
+      let totalRelevant = 0;
+      let totalIrrelevant = 0;
+
+      for (let i = 0; i < targetIds.length; i += chunkSize) {
+        if (window.activeTaskPaused) {
+          if (pText) pText.textContent = `Paused at ${completed} of ${targetIds.length}.`;
+          if (spinner) spinner.classList.add('d-none');
+          if (closeBtn) {
+            closeBtn.classList.remove('hidden');
+            closeBtn.classList.remove('d-none');
+          }
+          return;
+        }
+
+        const chunk = targetIds.slice(i, i + chunkSize);
+        const rangeEnd = Math.min(completed + chunk.length, targetIds.length);
+        const stepMsg = `Screening ${completed + 1} to ${rangeEnd} of ${targetIds.length}...`;
+        if (pText) pText.textContent = stepMsg;
+        window.updateActiveTrackerBar({
+          statusText: stepMsg,
+          counterText: `${completed} / ${targetIds.length} (${Math.round((completed / targetIds.length) * 100)}%)`
+        });
+
+        const chunkRes = await fetch('/api/targets/screen-relevance/chunk/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrfToken(),
+            'X-Requested-With': 'XMLHttpRequest'
+          },
+          body: JSON.stringify({ target_ids: chunk })
+        });
+        const chunkData = await chunkRes.json();
+
+        completed += chunk.length;
+        const pct = Math.round((completed / targetIds.length) * 100);
+        if (pBar) pBar.style.width = pct + '%';
+        if (pPercent) pPercent.textContent = pct + '%';
+        window.updateActiveTrackerBar({
+          counterText: `${completed} / ${targetIds.length} (${pct}%)`,
+          percent: pct
+        });
+
+        if (chunkData.results) {
+          chunkData.results.forEach(r => {
+            if (r.status === 'RELEVANT') totalRelevant++;
+            if (r.status === 'IRRELEVANT') totalIrrelevant++;
+            const icon = r.status === 'RELEVANT' ? '🎯' : '🚫';
+            const displayName = r.name || `Target #${r.id}`;
+            const logLine = `${icon} [${r.status}] ${displayName} — ${r.reason}`;
+
+            if (logs) {
+              const logRow = document.createElement('div');
+              logRow.textContent = logLine;
+              logs.prepend(logRow);
+            }
+            window.updateActiveTrackerBar({ microLog: logLine });
+
+            // Real-time update of visible row badge in the DOM without waiting for reload
+            const relCell = document.getElementById(`relevance-cell-${r.id}`);
+            if (relCell) {
+              if (r.status === 'RELEVANT') {
+                relCell.innerHTML = `<span id="relevance-badge-${r.id}" class="badge text-bg-success-subtle text-success border border-success-subtle rounded-pill py-1 px-2" title="${r.reason}">🎯 Relevant</span>`;
+              } else {
+                relCell.innerHTML = `<span id="relevance-badge-${r.id}" class="badge text-bg-danger text-white rounded-pill py-1 px-2" title="${r.reason}">🚫 Irrelevant</span><div class="small text-danger text-truncate mt-1" style="max-width: 175px;" title="${r.reason}">${r.reason}</div>`;
+              }
+            }
+          });
+        }
+      }
+
+      const finalSummary = `Completed! ${completed} contacts evaluated (${totalRelevant} Relevant, ${totalIrrelevant} Irrelevant).`;
+      if (pText) pText.textContent = finalSummary;
+      if (spinner) spinner.classList.add('d-none');
+      if (closeBtn) {
+        closeBtn.classList.remove('hidden');
+        closeBtn.classList.remove('d-none');
+      }
+      window.updateActiveTrackerBar({
+        statusText: finalSummary,
+        counterText: `${completed} / ${targetIds.length} (100%)`,
+        percent: 100,
+        spinning: false,
+        showPause: false
+      });
+      setTimeout(() => {
+        window.location.reload();
+      }, 1200);
+
+    } catch (err) {
+      console.error("Screening failed:", err);
+      const spinner = modal ? modal.querySelector('.spinner-border') : null;
+      if (spinner) spinner.classList.add('d-none');
+      if (pText) pText.textContent = `Screening error: ${err.message}`;
+      if (logs) {
+        const errDiv = document.createElement('div');
+        errDiv.className = 'text-danger font-monospace';
+        errDiv.textContent = `Network or execution error: ${err.message}`;
+        logs.prepend(errDiv);
+      }
+      if (closeBtn) {
+        closeBtn.classList.remove('hidden');
+        closeBtn.classList.remove('d-none');
+      }
+      window.updateActiveTrackerBar({
+        statusText: `Screening error: ${err.message}`,
+        spinning: false,
+        showPause: false
+      });
+    }
+  }
+
+  window.startRelevanceScreening = startRelevanceScreening;
+  window.triggerRelevancyScreening = startRelevanceScreening;
+});
+</script>
+<style>
+.hidden {
+  display: none !important;
+}
+.spin-animation {
+  animation: spin 1s linear infinite;
+  display: inline-block;
+}
+@keyframes spin {
+  100% { transform: rotate(360deg); }
+}
+</style>
+{% endblock extra_scripts %}

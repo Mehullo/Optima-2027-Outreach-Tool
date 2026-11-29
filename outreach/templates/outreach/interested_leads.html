@@ -1,0 +1,530 @@
+{% extends "outreach/base.html" %}
+{% block title %}Warm Sponsors — Optima Outreach{% endblock %}
+{% block nav_interested_leads %}active{% endblock %}
+
+{% block content %}
+<div class="d-none">{% csrf_token %}</div>
+<section class="card shadow-sm border-0 mb-4 fade-rise">
+  <div class="card-body p-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+      <span class="badge text-bg-warning text-dark rounded-pill px-3 py-1 mb-2">
+        🤝 Warm Sponsors ({{ total_leads }})
+      </span>
+      <h1 class="h4 fw-bold mb-1">Warm Sponsors — Synergy Briefs &amp; AI Priority Ranking</h1>
+      <p class="text-muted small mb-0">
+        Strictly scoped to <strong>🔥 Interested ({{ interested_count }})</strong> and <strong>✅ Positive ({{ positive_count }})</strong> corporate sponsors (excludes Not Interested).
+      </p>
+    </div>
+
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <div class="d-inline-flex align-items-center rounded-pill border border-secondary-subtle optima-card p-1 shadow-sm">
+        <select id="interestedLookbackSelect" aria-label="Rescan Duration" class="form-select form-select-sm border-0 bg-transparent fw-medium text-light ps-3 pe-4 py-1" style="width: auto; font-size: 0.82rem; cursor: pointer; box-shadow: none;">
+          <option value="1">Last 24 hrs</option>
+          <option value="3">Last 3 days</option>
+          <option value="7">Last 7 days</option>
+          <option value="14">Last 14 days</option>
+          <option value="30" selected>Last 30 days</option>
+          <option value="0">All time</option>
+        </select>
+        <button type="button" class="btn btn-sm btn-outline-dark px-3 rounded-pill fw-semibold d-inline-flex align-items-center" id="rescanInterestedBtn" onclick="rescanInterestedInbox()">
+          <span id="rescanInterestedSpinner" class="spinner-border spinner-border-sm me-2 d-none" role="status"></span>
+          <span id="rescanInterestedText">🔍 Rescan Inbox for Sponsor Replies</span>
+        </button>
+      </div>
+      <button type="button" class="btn btn-sm btn-warning text-dark fw-bold px-3 py-2 rounded-pill shadow-sm d-inline-flex align-items-center" id="rankInterestedBtn" onclick="rankInterestedLeads()">
+        <span id="rankInterestedSpinner" class="spinner-border spinner-border-sm me-2 d-none" role="status"></span>
+        <span id="rankInterestedText">🏆 Rank Warm Sponsors (AI)</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- Live Rescan Progress Tracker -->
+<div id="interestedSyncTracker" class="card shadow-sm border-primary-subtle mb-4 d-none fade-rise">
+  <div class="card-body py-3 px-4">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <strong id="interestedSyncTitle" class="small text-primary">🔍 Rescanning Inbox...</strong>
+      <span id="interestedSyncCounter" class="badge text-bg-primary rounded-pill">0 / 0</span>
+    </div>
+    <div class="progress mb-2" style="height: 8px;">
+      <div id="interestedSyncProgress" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 15%;"></div>
+    </div>
+    <div id="interestedSyncStatus" class="small text-muted">Initializing...</div>
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div id="interestedToastContainer"></div>
+
+<!-- Top Meetings Tracker (Upcoming & Already Happened) -->
+<section class="row g-3 mb-4 fade-rise">
+  <div class="col-lg-6">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-header optima-card border-bottom d-flex justify-content-between align-items-center py-3">
+        <span class="fw-bold text-primary"><i class="bi bi-calendar-event me-2"></i>Upcoming Meetings</span>
+        <span class="badge text-bg-primary rounded-pill">{{ upcoming_meetings|length }}</span>
+      </div>
+      <div class="card-body p-3">
+        {% if upcoming_meetings %}
+          <div class="list-group list-group-flush">
+            {% for m in upcoming_meetings %}
+              <div class="list-group-item px-0 py-2">
+                <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                  <div>
+                    <div class="fw-semibold">{{ m.contact_person }} <span class="text-muted small">({{ m.company_name }})</span></div>
+                    <div class="small text-muted">
+                      {% if m.meeting_at %}
+                        <i class="bi bi-clock me-1 text-primary"></i>{{ m.meeting_at|date:"M d, Y H:i" }}
+                      {% else %}
+                        <span class="badge text-bg-warning text-dark">Time not set yet</span>
+                      {% endif %}
+                      {% if m.meeting_notes %}
+                        · {{ m.meeting_notes }}
+                      {% endif %}
+                    </div>
+                  </div>
+                  <div class="d-flex align-items-center gap-1">
+                    <input type="datetime-local" class="form-control form-control-sm" style="max-width: 180px; font-size: 0.75rem;"
+                           id="meeting-dt-{{ m.pk }}"
+                           value="{% if m.meeting_at %}{{ m.meeting_at|date:'Y-m-d\TH:i' }}{% endif %}">
+                    <input type="text" class="form-control form-control-sm" style="max-width: 140px; font-size: 0.75rem;"
+                           id="meeting-notes-{{ m.pk }}" placeholder="Link / notes"
+                           value="{{ m.meeting_notes|default:'' }}">
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="saveMeetingDetails({{ m.pk }})">Save</button>
+                  </div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="small text-muted mb-0">No upcoming meetings scheduled yet. Click <strong>📅 Meeting Set</strong> on any lead below to track a call.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-header optima-card border-bottom d-flex justify-content-between align-items-center py-3">
+        <span class="fw-bold text-success"><i class="bi bi-check2-circle me-2"></i>Already Happened / Past Meetings</span>
+        <span class="badge text-bg-success rounded-pill">{{ past_meetings|length }}</span>
+      </div>
+      <div class="card-body p-3">
+        {% if past_meetings %}
+          <div class="list-group list-group-flush">
+            {% for m in past_meetings %}
+              <div class="list-group-item px-0 py-2">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div>
+                    <div class="fw-semibold">{{ m.contact_person }} <span class="text-muted small">({{ m.company_name }})</span></div>
+                    <div class="small text-muted">
+                      <i class="bi bi-calendar-check me-1 text-success"></i>{{ m.meeting_at|date:"M d, Y H:i" }}
+                      {% if m.meeting_notes %}· {{ m.meeting_notes }}{% endif %}
+                    </div>
+                  </div>
+                  <a href="{% url 'outreach:client_thread' m.pk %}" class="btn btn-sm btn-outline-secondary">Thread</a>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="small text-muted mb-0">No completed meetings recorded yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Warm Sponsors Comparison Table -->
+<section class="card shadow-sm border-0 fade-rise">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="">
+          <tr>
+            <th scope="col" class="ps-4" style="min-width: 165px;">Priority Rank</th>
+            <th scope="col" style="min-width: 210px;">Brand &amp; Contact</th>
+            <th scope="col" style="min-width: 145px;">Industry</th>
+            <th scope="col" style="min-width: 160px;">Outcome Tag</th>
+            <th scope="col" style="min-width: 230px;">Reply Summary</th>
+            <th scope="col" style="min-width: 300px;">Sponsor Synergy &amp; Pitch Brief</th>
+            <th scope="col" class="text-center pe-4" style="min-width: 175px;">Quick Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for lead in leads %}
+          <tr id="lead-row-{{ lead.pk }}">
+            <td class="ps-4">
+              {% if lead.priority_rank %}
+                <span class="badge text-bg-warning text-dark border border-warning-subtle rounded-pill fw-bold fs-6 mb-1">
+                  #{{ lead.priority_rank }}
+                </span>
+                {% if lead.priority_reason %}
+                  <div class="small text-light fw-medium">{{ lead.priority_reason }}</div>
+                {% endif %}
+              {% else %}
+                <span class="badge text-optima-card border text-muted">Unranked</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="fw-bold text-light">{{ lead.company_name }}</div>
+              <div class="small fw-medium text-secondary">{{ lead.contact_person }}{% if lead.title %} · {{ lead.title }}{% endif %}</div>
+              <a href="mailto:{{ lead.email }}" class="small text-decoration-none text-muted d-block">{{ lead.email }}</a>
+            </td>
+            <td>
+              <span class="badge rounded-pill text-optima-card border text-light fw-semibold">
+                {{ lead.industry_category|default:lead.industry|default:"Other" }}
+              </span>
+              {% if lead.association_type and lead.association_type != "Auto" %}
+                <div class="small text-muted mt-1">{{ lead.association_type }}</div>
+              {% endif %}
+            </td>
+            <td>
+              <div id="lead-badge-{{ lead.pk }}" class="mb-1">
+                {% if lead.status == "Meeting Set" %}
+                  <span class="badge text-bg-primary rounded-pill">📅 Meeting Set</span>
+                {% endif %}
+                {% if lead.reply_sentiment == "Interested" or lead.reply_sentiment == "Unknown" and lead.sentiment == "Interested" %}
+                  <span class="badge rounded-pill" style="background-color: #059669; color: #fff;">🔥 Interested</span>
+                {% else %}
+                  <span class="badge text-bg-info text-dark rounded-pill">✅ Positive</span>
+                {% endif %}
+              </div>
+              <select class="form-select form-select-sm" style="max-width: 150px; font-size: 0.75rem;"
+                      onchange="updateLeadOutcome({{ lead.pk }}, this.value)"
+                      aria-label="Change outcome tag">
+                <option value="Interested" {% if lead.reply_sentiment == "Interested" or lead.reply_sentiment == "Unknown" and lead.sentiment == "Interested" %}selected{% endif %}>🔥 Interested</option>
+                <option value="Positive" {% if lead.reply_sentiment == "Positive" or lead.reply_sentiment == "Unknown" and lead.sentiment == "Positive" %}selected{% endif %}>✅ Positive</option>
+                <option value="Meeting Set" {% if lead.status == "Meeting Set" %}selected{% endif %}>📅 Meeting Set</option>
+                <option value="Not Interested">❌ Not Interested</option>
+              </select>
+            </td>
+            <td>
+              {% if lead.reply_snippet %}
+                <div class="small text-light">"{{ lead.reply_snippet }}"</div>
+              {% else %}
+                <span class="small text-muted">No summary yet</span>
+              {% endif %}
+              {% if lead.replied_at %}
+                <div class="small text-muted mt-1"><i class="bi bi-clock me-1"></i>{{ lead.replied_at|date:"M d, Y" }}</div>
+              {% endif %}
+            </td>
+            <td>
+              {% if lead.professor_work_brief %}
+                <div class="small text-light p-2 rounded optima-card border" style="white-space: pre-line; font-size: 0.78rem;">{{ lead.professor_work_brief }}</div>
+              {% else %}
+                <span class="small text-muted">Click Rescan Inbox to generate a Sponsor Synergy Brief via <code>GEMINI_MEDIUM_MODEL</code>.</span>
+              {% endif %}
+            </td>
+            <td class="text-center pe-4">
+              <div class="d-flex flex-column gap-1 align-items-center">
+                <a href="{% url 'outreach:client_thread' lead.pk %}" class="btn btn-sm btn-outline-primary w-100">
+                  <i class="bi bi-envelope-open me-1"></i>Open Thread
+                </a>
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100" onclick="copyLeadEmail('{{ lead.email|escapejs }}')">
+                  <i class="bi bi-clipboard me-1"></i>Copy Email
+                </button>
+                {% if lead.status != "Meeting Set" %}
+                <button type="button" class="btn btn-sm btn-outline-success w-100" onclick="updateLeadOutcome({{ lead.pk }}, 'Meeting Set')">
+                  📅 Mark Meeting Set
+                </button>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" class="text-center py-5 text-muted">
+              No warm sponsors yet. Click <strong>🔍 Rescan Inbox for Sponsor Replies</strong> above to scan and classify corporate replies.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function getCsrfToken() {
+    const input = document.querySelector('[name=csrfmiddlewaretoken]');
+    if (input && input.value) return input.value;
+    const m = document.cookie.match(/csrftoken=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+
+  async function parseJsonResponse(res) {
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch (e) {
+      throw new Error(`HTTP ${res.status}: ${text.slice(0, 140)}`);
+    }
+  }
+
+  function showTracker(title, counter, pct, statusText, barClass = 'bg-primary') {
+    const tracker = document.getElementById('interestedSyncTracker');
+    const titleEl = document.getElementById('interestedSyncTitle');
+    const counterEl = document.getElementById('interestedSyncCounter');
+    const barEl = document.getElementById('interestedSyncProgress');
+    const statusEl = document.getElementById('interestedSyncStatus');
+    if (tracker) tracker.classList.remove('d-none');
+    if (titleEl) titleEl.textContent = title;
+    if (counterEl) counterEl.textContent = counter;
+    if (barEl) {
+      barEl.className = `progress-bar progress-bar-striped progress-bar-animated ${barClass}`;
+      barEl.style.width = `${pct}%`;
+    }
+    if (statusEl) statusEl.textContent = statusText;
+  }
+
+  function showInterestedToast(message, type = 'success') {
+    const container = document.getElementById('interestedToastContainer');
+    if (!container) return;
+    container.innerHTML = `<div class="alert alert-${type} alert-dismissible fade show shadow-sm" role="alert">${message}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`;
+  }
+
+  window.copyLeadEmail = function (email) {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(email).then(() => {
+        showInterestedToast(`Copied <strong>${email}</strong> to clipboard.`, 'info');
+      });
+    }
+  };
+
+  window.updateLeadOutcome = async function (targetId, outcome) {
+    if (!outcome) return;
+    try {
+      const res = await fetch(`/api/targets/${targetId}/update-outcome/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({ outcome: outcome })
+      });
+      const data = await res.json();
+      if (!res.ok || data.status !== 'success') {
+        showInterestedToast('Update failed: ' + (data.error || 'Unknown error'), 'danger');
+        return;
+      }
+      const navCount = document.getElementById('navWarmLeadsCount');
+      if (navCount && typeof data.warm_leads_count === 'number') {
+        navCount.textContent = data.warm_leads_count;
+      }
+      if (outcome === 'Not Interested') {
+        const row = document.getElementById(`lead-row-${targetId}`);
+        if (row) row.remove();
+        showInterestedToast('Moved to Not Interested and removed from Interested & Positive leads.', 'info');
+      } else {
+        showInterestedToast(`Updated status to <strong>${outcome}</strong>.`, 'success');
+        setTimeout(() => { window.location.reload(); }, 600);
+      }
+    } catch (err) {
+      showInterestedToast('Network error: ' + err.message, 'danger');
+    }
+  };
+
+  window.saveMeetingDetails = async function (targetId) {
+    const dtEl = document.getElementById(`meeting-dt-${targetId}`);
+    const notesEl = document.getElementById(`meeting-notes-${targetId}`);
+    try {
+      const res = await fetch(`/api/targets/${targetId}/update-outcome/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({
+          outcome: 'Meeting Set',
+          meeting_at: dtEl ? dtEl.value : '',
+          meeting_notes: notesEl ? notesEl.value : ''
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.status === 'success') {
+        showInterestedToast('Meeting schedule saved.', 'success');
+        setTimeout(() => { window.location.reload(); }, 600);
+      } else {
+        showInterestedToast('Could not save meeting: ' + (data.error || 'Unknown error'), 'danger');
+      }
+    } catch (err) {
+      showInterestedToast('Network error: ' + err.message, 'danger');
+    }
+  };
+
+  window.rankInterestedLeads = async function () {
+    const btn = document.getElementById('rankInterestedBtn');
+    const spinner = document.getElementById('rankInterestedSpinner');
+    const textEl = document.getElementById('rankInterestedText');
+    if (btn) btn.disabled = true;
+    if (spinner) spinner.classList.remove('d-none');
+    if (textEl) textEl.textContent = 'Ranking with AI...';
+
+    let pct = 15;
+    showTracker(
+      '🏆 Ranking Warm Sponsors (AI)...',
+      '15%',
+      pct,
+      'Evaluating brand prestige, budget potential, reply intent, and Optima pillar fit...',
+      'bg-warning text-dark'
+    );
+    const ticker = setInterval(() => {
+      pct = Math.min(88, pct + 7);
+      showTracker(
+        '🏆 Ranking Warm Sponsors (AI)...',
+        `${pct}%`,
+        pct,
+        'Scoring sponsorship deliverables (Stalls, Hackathons, Workshops, Seminars)...',
+        'bg-warning text-dark'
+      );
+    }, 600);
+
+    try {
+      const res = await fetch('/api/leads/rank-priority/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({})
+      });
+      clearInterval(ticker);
+      const data = await parseJsonResponse(res);
+      if (!res.ok || data.status === 'error') {
+        showTracker('❌ AI Ranking Error', 'Error', 100, data.error || 'Unknown error', 'bg-danger');
+        showInterestedToast('AI Ranking error: ' + (data.error || 'Unknown error'), 'danger');
+      } else {
+        showTracker(
+          '✅ AI Priority Ranking Complete',
+          '100%',
+          100,
+          data.message || `Ranked ${data.ranked_count || 0} warm sponsor(s).`,
+          'bg-success'
+        );
+        showInterestedToast(data.message || `Ranked ${data.ranked_count || 0} leads.`, 'success');
+        if ((data.ranked_count || 0) > 0) {
+          setTimeout(() => { window.location.reload(); }, 800);
+        }
+      }
+    } catch (err) {
+      clearInterval(ticker);
+      showTracker('❌ AI Ranking Network Error', 'Error', 100, err.message, 'bg-danger');
+      showInterestedToast('AI Ranking network error: ' + err.message, 'danger');
+    } finally {
+      if (btn) btn.disabled = false;
+      if (spinner) spinner.classList.add('d-none');
+      if (textEl) textEl.textContent = '🏆 Rank Warm Sponsors (AI)';
+    }
+  };
+
+  window.rescanInterestedInbox = async function () {
+    const btn = document.getElementById('rescanInterestedBtn');
+    const spinner = document.getElementById('rescanInterestedSpinner');
+    const textEl = document.getElementById('rescanInterestedText');
+    const selectEl = document.getElementById('interestedLookbackSelect');
+    const lookbackDays = selectEl ? parseInt(selectEl.value, 10) : 30;
+    const lookbackLabel = selectEl && selectEl.options[selectEl.selectedIndex]
+      ? selectEl.options[selectEl.selectedIndex].text
+      : 'Last 30 days';
+
+    if (btn) btn.disabled = true;
+    if (spinner) spinner.classList.remove('d-none');
+    if (textEl) textEl.textContent = 'Rescanning...';
+    showTracker(
+      `🔍 Rescanning All Mail (${lookbackLabel})...`,
+      '15%',
+      15,
+      'Connecting to IMAP [Gmail]/All Mail and querying UIDs...',
+      'bg-primary'
+    );
+
+    try {
+      const initRes = await fetch('/api/sync-inbox/init/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({ lookback_days: lookbackDays })
+      });
+      const initData = await parseJsonResponse(initRes);
+      if (!initRes.ok || initData.status === 'error') {
+        throw new Error(initData.error || 'IMAP init failed');
+      }
+
+      const uids = initData.uids || initData.msg_nums || [];
+      const folder = initData.folder || '"[Gmail]/All Mail"';
+      const totalMsgs = typeof initData.total === 'number' ? initData.total : uids.length;
+
+      if (totalMsgs === 0) {
+        showTracker(
+          `✅ Rescan Complete (${lookbackLabel})`,
+          '0 / 0 (100%)',
+          100,
+          'No new messages found in selected window',
+          'bg-success'
+        );
+        showInterestedToast('No new messages found in selected window', 'info');
+        return;
+      }
+
+      let scanned = 0;
+      let totalReplies = 0;
+      let totalWarm = 0;
+      const chunkSize = 30;
+      for (let i = 0; i < totalMsgs; i += chunkSize) {
+        const chunk = uids.slice(i, i + chunkSize);
+        const rangeEnd = Math.min(scanned + chunk.length, totalMsgs);
+        const pct = 20 + Math.round((rangeEnd / Math.max(1, totalMsgs)) * 75);
+        showTracker(
+          `🔍 Rescanning All Mail (${lookbackLabel})...`,
+          `${rangeEnd} / ${totalMsgs} (${pct}%)`,
+          pct,
+          `Scanning message ${rangeEnd} of ${totalMsgs} | ${totalReplies} replies | ${totalWarm} Interested/Positive analyzed...`,
+          'bg-primary'
+        );
+
+        const chunkRes = await fetch('/api/sync-inbox/chunk/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrfToken(),
+            'X-Requested-With': 'XMLHttpRequest'
+          },
+          body: JSON.stringify({ uids: chunk, folder: folder, rescan_warm_leads: true })
+        });
+        const chunkData = await parseJsonResponse(chunkRes);
+        if (!chunkRes.ok || chunkData.status === 'error') {
+          throw new Error((chunkData.errors && chunkData.errors[0]) || chunkData.error || 'Chunk scan failed');
+        }
+        scanned += chunk.length;
+        totalReplies += (chunkData.replies || 0);
+        totalWarm += (chunkData.warm_leads || 0);
+      }
+
+      showTracker(
+        '✅ Rescan Complete',
+        `${scanned} / ${totalMsgs} (100%)`,
+        100,
+        `Scanned ${scanned} / ${totalMsgs} messages (${totalWarm} Interested/Positive leads analyzed).`,
+        'bg-success'
+      );
+      showInterestedToast(`Rescan complete! ${totalWarm} Interested/Positive lead(s) analyzed.`, 'success');
+      setTimeout(() => { window.location.reload(); }, 1000);
+    } catch (err) {
+      showTracker('❌ Rescan Error', 'Error', 100, err.message, 'bg-danger');
+      showInterestedToast('Rescan error: ' + err.message, 'danger');
+    } finally {
+      if (btn) btn.disabled = false;
+      if (spinner) spinner.classList.add('d-none');
+      if (textEl) textEl.textContent = '🔍 Rescan Inbox for Sponsor Replies';
+    }
+  };
+</script>
+{% endblock %}

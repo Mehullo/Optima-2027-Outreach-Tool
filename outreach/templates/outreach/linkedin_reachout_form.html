@@ -1,6 +1,6 @@
 {% extends "outreach/base.html" %}
 
-{% block title %}Log LinkedIn Outreach - CNS Outreach{% endblock %}
+{% block title %}Log LinkedIn Outreach — Optima Outreach{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
@@ -77,7 +77,7 @@
           <div class="card-header py-3 px-4" style="background-color: var(--dc-charcoal); color: #fff;">
             <h6 class="mb-0 fw-semibold">
               <i class="bi bi-clock-history me-2"></i>Recent LinkedIn Activity
-              <span class="badge bg-light text-dark ms-2">{{ recent_reachouts|length }}</span>
+              <span class="badge optima-card text-light ms-2">{{ recent_reachouts|length }}</span>
             </h6>
           </div>
           <div class="card-body p-4">
@@ -85,7 +85,7 @@
               {% for reachout in recent_reachouts %}
               <div class="d-flex gap-3 mb-3 pb-3 {% if not forloop.last %}border-bottom{% endif %}">
                 <div class="flex-shrink-0">
-                  <span class="badge rounded-pill bg-light text-primary border">
+                  <span class="badge rounded-pill optima-card text-primary border">
                     <i class="bi bi-linkedin"></i>
                   </span>
                 </div>
@@ -94,9 +94,6 @@
                   <div class="fw-semibold small">{{ reachout.reachout_type }}</div>
                   {% if reachout.notes %}
                   <div class="small">{{ reachout.notes }}</div>
-                  {% endif %}
-                  {% if reachout.team_member %}
-                  <div class="small text-muted">by {{ reachout.team_member.get_full_name|default:reachout.team_member.username }}</div>
                   {% endif %}
                 </div>
               </div>

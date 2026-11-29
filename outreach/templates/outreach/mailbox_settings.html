@@ -1,6 +1,6 @@
 {% extends "outreach/base.html" %}
 
-{% block title %}My Mailbox - CNS Outreach{% endblock %}
+{% block title %}My Mailbox — Optima Outreach{% endblock %}
 {% block nav_mailbox %}active{% endblock %}
 
 {% block content %}
@@ -22,8 +22,7 @@
         <div class="alert alert-info d-flex gap-2 mb-4">
           <i class="bi bi-info-circle mt-1"></i>
           <div>
-            Automated outreach, follow-ups, and reply scans use the mailbox configured here for your account.
-            You need to set this up before sending or scanning mail.
+            Outreach campaigns, follow-ups, and reply scans use the sender identity and Gmail credentials configured here (or in your <code>.env</code> file).
           </div>
         </div>
 
@@ -33,13 +32,13 @@
           <div class="mb-3">
             <label for="id_sender_name" class="form-label fw-semibold">Sender Name</label>
             {{ form.sender_name }}
-            <div class="form-text">Shown in the email signature and From header. Leave blank to use your full name.</div>
+            <div class="form-text">Shown in the email signature and From header. Defaults to your name in Profile Manager.</div>
           </div>
 
           <div class="mb-3">
             <label for="id_sender_role" class="form-label fw-semibold">Sender Role</label>
             {{ form.sender_role }}
-            <div class="form-text">Example: Executive Head, Outreach Lead, Consultant.</div>
+            <div class="form-text">Example: B.Tech Computer Science Undergraduate, AI Systems Researcher.</div>
           </div>
 
           <div class="mb-3">

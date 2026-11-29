@@ -42,7 +42,7 @@
           </div>
           <div class="col-md-4">
             <div class="small text-muted">Industry</div>
-            <span class="badge text-bg-light border">{{ client.industry }}</span>
+            <span class="badge text-optima-card border">{{ client.industry }}</span>
           </div>
         </div>
 
@@ -63,8 +63,11 @@
               <span class="badge text-bg-success">Meeting Set</span>
             {% elif client.status == "Rejected" %}
               <span class="badge text-bg-danger">Rejected</span>
+            {% elif client.status == "Bounced" or client.status == "Bounced / Undeliverable" %}
+              <span class="badge text-bg-danger" style="background-color: #dc2626 !important;" title="{{ client.bounce_reason|default:'550 User unknown' }}"><i class="bi bi-slash-circle-fill me-1"></i>⛔ Bounced</span>
+              {% if client.bounce_reason %}<div class="small text-danger mt-1">{{ client.bounce_reason }}</div>{% endif %}
             {% else %}
-              <span class="badge text-bg-light border">{{ client.status }}</span>
+              <span class="badge text-optima-card border">{{ client.status }}</span>
             {% endif %}
           </div>
           <div class="col-md-3">
@@ -80,7 +83,7 @@
             {% elif client.sentiment == "Not Interested" %}
               <span class="badge text-bg-dark">Not Interested</span>
             {% else %}
-              <span class="badge text-bg-light border text-muted">Unknown</span>
+              <span class="badge text-optima-card border text-muted">Unknown</span>
             {% endif %}
           </div>
           <div class="col-md-3">
@@ -105,7 +108,7 @@
       <div class="card-header py-3 px-4" style="background-color: var(--dc-charcoal); color: #fff;">
         <h6 class="mb-0 fw-semibold">
           <i class="bi bi-linkedin me-2"></i>LinkedIn Activity
-          <span class="badge bg-light text-dark ms-2">{{ linkedin_reachouts|length }}</span>
+          <span class="badge optima-card text-light ms-2">{{ linkedin_reachouts|length }}</span>
         </h6>
       </div>
       <div class="card-body p-4">
@@ -113,7 +116,7 @@
           {% for reachout in linkedin_reachouts %}
           <div class="d-flex gap-3 mb-3 pb-3 {% if not forloop.last %}border-bottom{% endif %}">
             <div class="flex-shrink-0">
-              <span class="badge rounded-pill bg-light text-primary border">
+              <span class="badge rounded-pill optima-card text-primary border">
                 <i class="bi bi-linkedin"></i>
               </span>
             </div>
@@ -122,9 +125,6 @@
               <div class="fw-semibold small">{{ reachout.reachout_type }}</div>
               {% if reachout.notes %}
               <div class="small">{{ reachout.notes|truncatechars:240 }}</div>
-              {% endif %}
-              {% if reachout.team_member %}
-              <div class="small text-muted">by {{ reachout.team_member.get_full_name|default:reachout.team_member.username }}</div>
               {% endif %}
             </div>
           </div>
@@ -143,7 +143,7 @@
       <div class="card-header py-3 px-4" style="background-color: var(--dc-charcoal); color: #fff;">
         <h6 class="mb-0 fw-semibold">
           <i class="bi bi-chat-left-text me-2"></i>Replies from {{ client.company_name }}
-          <span class="badge bg-light text-dark ms-2">{{ replies|length }}</span>
+          <span class="badge optima-card text-light ms-2">{{ replies|length }}</span>
         </h6>
       </div>
       <div class="card-body p-4">
@@ -169,7 +169,7 @@
                 {% elif reply.sentiment == "Not Interested" %}
                   <span class="badge text-bg-dark">Not Interested</span>
                 {% else %}
-                  <span class="badge text-bg-light border">Unknown</span>
+                  <span class="badge text-optima-card border">Unknown</span>
                 {% endif %}
               </div>
             </div>
@@ -178,7 +178,7 @@
                 <i class="bi bi-stars me-1 text-dc-green"></i>{{ reply.sentiment_summary }}
               </div>
             {% endif %}
-            <pre class="mb-0 small bg-light rounded p-2" style="white-space: pre-wrap; font-family: inherit; max-height: 200px; overflow-y: auto;">{{ reply.body|truncatechars:2000 }}</pre>
+            <pre class="mb-0 small optima-card rounded p-2" style="white-space: pre-wrap; font-family: inherit; max-height: 200px; overflow-y: auto;">{{ reply.body|truncatechars:2000 }}</pre>
           </div>
           {% endfor %}
         {% else %}
@@ -195,7 +195,7 @@
       <div class="card-header py-3 px-4" style="background-color: var(--dc-charcoal); color: #fff;">
         <h6 class="mb-0 fw-semibold">
           <i class="bi bi-send me-2"></i>Outgoing Activity
-          <span class="badge bg-light text-dark ms-2">{{ outbound_emails|length }}</span>
+          <span class="badge optima-card text-light ms-2">{{ outbound_emails|length }}</span>
         </h6>
       </div>
       <div class="card-body p-4">
@@ -203,7 +203,7 @@
           {% for outbound in outbound_emails %}
           <div class="d-flex gap-3 mb-3 pb-3 {% if not forloop.last %}border-bottom{% endif %}">
             <div class="flex-shrink-0">
-              <span class="badge rounded-pill bg-light text-dc-green border">
+              <span class="badge rounded-pill optima-card text-dc-green border">
                 <i class="bi bi-send-fill"></i>
               </span>
             </div>
@@ -211,15 +211,12 @@
               <div class="small text-muted">{{ outbound.sent_at|default:outbound.created_at|date:"M d, Y H:i" }}</div>
               <div class="small fw-semibold">{{ outbound.subject }}</div>
               <div class="small mb-1">
-                <span class="badge text-bg-light border">{{ outbound.get_generation_mode_display }}</span>
+                <span class="badge text-optima-card border">{{ outbound.get_generation_mode_display }}</span>
                 <span class="badge {% if outbound.status == 'sent' %}text-bg-success{% elif outbound.status == 'failed' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ outbound.get_status_display }}</span>
               </div>
-              <pre class="small bg-light rounded p-2" style="white-space: pre-wrap; font-family: inherit; max-height: 180px; overflow-y: auto;">{{ outbound.body|truncatechars:1500 }}</pre>
+              <pre class="small optima-card rounded p-2" style="white-space: pre-wrap; font-family: inherit; max-height: 180px; overflow-y: auto;">{{ outbound.body|truncatechars:1500 }}</pre>
               {% if outbound.generation_error %}<div class="small text-warning">Generation note: {{ outbound.generation_error }}</div>{% endif %}
               {% if outbound.last_error %}<div class="small text-danger">Delivery error: {{ outbound.last_error }}</div>{% endif %}
-              {% if outbound.team_member %}
-                <div class="small text-muted">by {{ outbound.team_member.get_full_name|default:outbound.team_member.username }}</div>
-              {% endif %}
             </div>
           </div>
           {% endfor %}

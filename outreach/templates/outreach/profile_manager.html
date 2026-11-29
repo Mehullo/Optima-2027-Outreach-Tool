@@ -1,0 +1,315 @@
+{% extends "outreach/base.html" %}
+
+{% block title %}Optima Fest Profile & Past Sponsors — Optima Outreach{% endblock %}
+{% block nav_profile_manager %}active{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+
+  <!-- Header Section -->
+  <section class="surface-card fade-rise mb-4">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="filter-section-title mb-1">
+          <i class="bi bi-stars text-warning me-1"></i>Optima Context Engine (2-Tier Token-Efficient Architecture)
+        </div>
+        <h1 class="h3 mb-1 fw-bold">Optima Fest Profile &amp; Past Sponsors</h1>
+        <p class="section-note mb-0">
+          Manage the Optima Fest overview (~60 words), sponsorship brochure Drive link, and industry-tagged past sponsor proof points injected automatically per target company.
+        </p>
+      </div>
+
+      <div class="d-flex gap-2">
+        <a href="{% url 'outreach:prompt_studio' %}" class="btn btn-outline-dc-green px-3">
+          <i class="bi bi-cpu me-1"></i>Test in Prompt Studio
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <div class="row g-4">
+    <!-- Left Column: Fest Overview, Brochure Sync, and Past Sponsors -->
+    <div class="col-12 col-xl-8">
+      <form method="post" id="profile-editor-form" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save_profile">
+
+        <!-- Section 1: Sponsorship Brochure (Google Drive Auto-Sync) -->
+        <div class="card shadow-sm border-0 mb-4">
+          <div class="card-header optima-card py-3 px-4 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-semibold">
+              <i class="bi bi-file-earmark-pdf-fill me-2 text-danger"></i>Sponsorship Brochure (Google Drive Auto-Sync)
+            </h5>
+            <span class="badge text-bg-success">
+              <i class="bi bi-cloud-check me-1"></i>Auto-Attach on Stage 0
+            </span>
+          </div>
+          <div class="card-body p-4">
+            <div class="alert alert-light border d-flex align-items-center gap-3 py-2 px-3 mb-3">
+              <i class="bi bi-info-circle-fill text-primary fs-5"></i>
+              <div class="small text-muted">
+                <strong>Automated Brochure Delivery:</strong> Stage 0 initial sponsorship pitches attach the cached PDF as <code>Optima_IITKGP_Association_Proposal.pdf</code> with zero body hyperlinks. Follow-ups (Stages 1–3) skip the PDF attachment and include only the inline Google Drive link.
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold"><i class="bi bi-google-drive me-1 text-primary"></i>Google Drive Brochure URL (Single Source of Truth)</label>
+              <div class="input-group">
+                <input type="url" name="brochure_drive_url" value="{{ profile.brochure_drive_url|default:'' }}" class="form-control" placeholder="https://drive.google.com/file/d/.../view?usp=sharing" required>
+                <button type="submit" name="action" value="refresh_brochure_cache" class="btn btn-outline-primary" title="Force redownload latest Optima Sponsorship Brochure PDF from Google Drive">
+                  <i class="bi bi-arrow-clockwise me-1"></i>Sync Brochure PDF
+                </button>
+              </div>
+              <div class="form-text">Set sharing to <em>Anyone with the link (Viewer)</em>. Referenced in follow-ups via <code>{% templatetag openvariable %}BROCHURE_DRIVE_URL{% templatetag closevariable %}</code>.</div>
+            </div>
+
+            <!-- Google Drive Cached PDF Status -->
+            <div class="optima-card p-3 rounded border">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="small fw-semibold text-light">
+                  <i class="bi bi-file-earmark-check me-1 text-success"></i>Cached Brochure PDF:
+                  {% if brochure_pdf_exists %}
+                    <span class="badge text-bg-success ms-1"><i class="bi bi-check-circle-fill me-1"></i>Cached ({{ brochure_pdf_size_kb }} KB)</span>
+                    <span class="text-muted font-monospace ms-1">media/cache/brochure_cached.pdf</span>
+                  {% else %}
+                    <span class="badge text-bg-warning ms-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>Not Cached</span>
+                    <span class="text-danger small ms-1">Paste Drive link above and click "Sync Brochure PDF"</span>
+                  {% endif %}
+                </div>
+                <div class="d-flex gap-2">
+                  {% if brochure_pdf_exists %}
+                    <a href="{% url 'outreach:download_cv' %}" target="_blank" class="btn btn-sm btn-outline-secondary">
+                      <i class="bi bi-box-arrow-up-right me-1"></i>Preview Cached Brochure
+                    </a>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Optima Fest Overview & Sender Identity -->
+        <div class="card shadow-sm border-0 mb-4">
+          <div class="card-header optima-card py-3 px-4 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-semibold">
+              <i class="bi bi-building-fill-check me-2"></i>Optima Fest Overview &amp; Sender Identity
+            </h5>
+            <span class="badge text-bg-info">Tier 1 · Always Injected</span>
+          </div>
+          <div class="card-body p-4">
+            <div class="row g-3 mb-3">
+              <div class="col-sm-4">
+                <label class="form-label small fw-semibold">Sender Name</label>
+                <input type="text" name="sender_name" value="{{ profile.sender_name }}" class="form-control" placeholder="Your full name" required>
+              </div>
+              <div class="col-sm-5">
+                <label class="form-label small fw-semibold">Sender Designation</label>
+                <input type="text" name="sender_designation" value="{{ profile.sender_designation }}" class="form-control" placeholder="e.g. Core Team | Sponsorship & Marketing" required>
+              </div>
+              <div class="col-sm-3">
+                <label class="form-label small fw-semibold">Fest Edition</label>
+                <input type="text" name="fest_edition" value="{{ profile.fest_edition|default:'Optima 2027' }}" class="form-control" placeholder="Optima 2027" required>
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-sm-4">
+                <label class="form-label small fw-semibold">Sender Email</label>
+                <input type="email" name="sender_email" value="{{ profile.sender_email|default:'' }}" class="form-control" placeholder="sponsorship@optima.org.in">
+              </div>
+              <div class="col-sm-4">
+                <label class="form-label small fw-semibold">Sender Phone</label>
+                <input type="text" name="sender_phone" value="{{ profile.sender_phone|default:'' }}" class="form-control" placeholder="+91 98765 43210">
+              </div>
+              <div class="col-sm-4">
+                <label class="form-label small fw-semibold"><i class="bi bi-linkedin me-1 text-primary"></i>LinkedIn URL</label>
+                <input type="url" name="linkedin_url" value="{{ profile.linkedin_url|default:'' }}" class="form-control" placeholder="https://www.linkedin.com/in/...">
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label class="form-label small fw-semibold mb-0">Optima Fest Core Overview (~60 words)</label>
+                <span class="small text-muted font-monospace" id="core-bio-counter">
+                  {{ core_bio_word_count }} words / ~60 words
+                </span>
+              </div>
+              <textarea name="core_bio" id="core_bio_input" rows="4" class="form-control" required>{{ profile.core_bio }}</textarea>
+              <div class="form-text">
+                Concise overview of Optima (Department of Industrial &amp; Systems Engineering, IIT Kharagpur) — footfall, student demographics, premier institute reach, prizes, and event formats.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: AI Sponsor Relevancy Screening Criteria -->
+        <div class="card shadow-sm border-0 mb-4">
+          <div class="card-header optima-card py-3 px-4 d-flex justify-content-between align-items-center">
+            <div>
+              <h5 class="mb-0 fw-semibold">
+                <i class="bi bi-bullseye me-2 text-primary"></i>Sponsor Targeting &amp; Exclusion Criteria
+              </h5>
+              <div class="small text-muted">Used by the AI Relevancy Screener (<code>GEMINI_LITE_MODEL</code>) to filter imported corporate contacts</div>
+            </div>
+            <span class="badge text-bg-primary">AI Screener Config</span>
+          </div>
+          <div class="card-body p-4">
+            <div class="mb-3">
+              <label class="form-label small fw-semibold text-success">
+                <i class="bi bi-check2-circle me-1"></i>Target Sponsor Criteria (Industries &amp; Decision-Maker Roles)
+              </label>
+              <textarea name="target_sponsor_criteria" rows="2" class="form-control font-monospace small">{{ profile.target_sponsor_criteria|default:profile.target_research_domains }}</textarea>
+            </div>
+            <div class="mb-0">
+              <label class="form-label small fw-semibold text-danger">
+                <i class="bi bi-x-circle me-1"></i>Exclusion Criteria (Roles, Inboxes &amp; Industries to Exclude)
+              </label>
+              <textarea name="target_exclusion_criteria" rows="2" class="form-control font-monospace small">{{ profile.target_exclusion_criteria }}</textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: Past Sponsors & Association Proof Points -->
+        <div class="card shadow-sm border-0 mb-4">
+          <div class="card-header optima-card py-3 px-4 d-flex justify-content-between align-items-center">
+            <div>
+              <h5 class="mb-0 fw-semibold">
+                <i class="bi bi-award-fill me-2 text-warning"></i>Past Sponsors &amp; Association Proof Points
+              </h5>
+              <div class="small text-muted">Local tag matcher automatically injects the top 2–3 industry-relevant past sponsors per outreach email</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-success" id="add-snippet-btn">
+              <i class="bi bi-plus-circle me-1"></i>Add Past Sponsor
+            </button>
+          </div>
+          <div class="card-body p-4" id="snippets-container">
+            {% for s in snippets %}
+              <div class="snippet-card optima-card p-3 rounded border mb-3 position-relative">
+                <button type="button" class="btn-close position-absolute top-0 end-0 m-3 remove-snippet-btn" aria-label="Remove past sponsor"></button>
+                <div class="row g-2">
+                  <div class="col-md-5">
+                    <label class="form-label small fw-semibold">Past Sponsor / Partner Name</label>
+                    <input type="text" name="snippet_title[]" value="{{ s.title }}" class="form-control form-control-sm" required>
+                  </div>
+                  <div class="col-md-7">
+                    <label class="form-label small fw-semibold">Industry &amp; Domain Tags (Comma-separated)</label>
+                    <input type="text" name="snippet_tags[]" value="{{ s.tags|join:', ' }}" class="form-control form-control-sm" placeholder="e.g. tech, software, analytics, edtech, supply chain" required>
+                  </div>
+                  <div class="col-12 mt-2">
+                    <label class="form-label small fw-semibold">Association Proof Point &amp; Impact Metrics</label>
+                    <textarea name="snippet_summary[]" rows="2" class="form-control form-control-sm" required>{{ s.summary }}</textarea>
+                  </div>
+                </div>
+              </div>
+            {% empty %}
+              <div class="text-center py-4 text-muted" id="no-snippets-placeholder">
+                <i class="bi bi-award fs-2 d-block mb-2"></i>
+                No past sponsors added yet. Click <strong>Add Past Sponsor</strong> to add proof points.
+              </div>
+            {% endfor %}
+          </div>
+          <div class="card-footer optima-card p-3 d-flex justify-content-end">
+            <button type="submit" class="btn btn-dc-green px-4 fw-semibold">
+              <i class="bi bi-check-circle me-2"></i>Save Optima Profile &amp; Past Sponsors
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <!-- Right Column: Token Efficiency & Context Explainer -->
+    <div class="col-12 col-xl-4">
+      <div class="card shadow-sm border-0 optima-card mb-4">
+        <div class="card-body p-4">
+          <h6 class="fw-bold text-light mb-2">
+            <i class="bi bi-lightning-charge-fill text-warning me-1"></i>How the Past Sponsorship Context Engine Works
+          </h6>
+          <p class="small text-muted mb-2">
+            Instead of dumping a full multi-page brochure into every Vertex AI prompt, Optima Outreach injects only high-signal context tailored to each prospect's industry:
+          </p>
+          <ul class="small text-muted ps-3 mb-0">
+            <li class="mb-2"><strong>Optima Fest Overview (~60 words):</strong> Always injected for institutional credibility (15,000+ campus reach, 23 IITs / 21 IIMs / 31 NITs, INR 10L+ prizes).</li>
+            <li class="mb-2"><strong>Top 2–3 Matched Past Sponsors:</strong> Tag-matched locally in &lt;1ms (e.g., <em>Blue Yonder, TCS, GeeksforGeeks</em> for EdTech/Tech; <em>Air India, Owl Prints, Woman's Era</em> for FMCG/Food/Lifestyle).</li>
+            <li><strong>Zero Token Waste:</strong> Keeps prompt overhead under ~200 tokens while preserving full personalization.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card shadow-sm border-0 optima-card">
+        <div class="card-body p-4">
+          <h6 class="fw-bold text-light mb-2">
+            <i class="bi bi-paperclip text-primary me-1"></i>Brochure Delivery Policy
+          </h6>
+          <ul class="small text-muted ps-3 mb-0">
+            <li class="mb-2"><strong>Stage 0 (Initial Pitch):</strong> Attaches <code>Optima_IITKGP_Association_Proposal.pdf</code> automatically with zero body links for maximum inbox deliverability.</li>
+            <li><strong>Stages 1–3 (Follow-ups):</strong> Skips the PDF attachment and links the Google Drive brochure inline.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  // Word count helper for Optima Fest Core Overview
+  const bioInput = document.getElementById('core_bio_input');
+  const counter = document.getElementById('core-bio-counter');
+  if (bioInput && counter) {
+    bioInput.addEventListener('input', () => {
+      const words = bioInput.value.trim().split(/\s+/).filter(Boolean).length;
+      counter.textContent = `${words} words / ~60 words`;
+      if (words > 80) {
+        counter.classList.add('text-danger');
+      } else {
+        counter.classList.remove('text-danger');
+      }
+    });
+  }
+
+  // Dynamic Add / Remove Past Sponsor Cards
+  const addBtn = document.getElementById('add-snippet-btn');
+  const container = document.getElementById('snippets-container');
+  const placeholder = document.getElementById('no-snippets-placeholder');
+
+  if (addBtn && container) {
+    addBtn.addEventListener('click', () => {
+      if (placeholder) placeholder.style.display = 'none';
+
+      const div = document.createElement('div');
+      div.className = 'snippet-card optima-card p-3 rounded border mb-3 position-relative';
+      div.innerHTML = `
+        <button type="button" class="btn-close position-absolute top-0 end-0 m-3 remove-snippet-btn" aria-label="Remove past sponsor"></button>
+        <div class="row g-2">
+          <div class="col-md-5">
+            <label class="form-label small fw-semibold">Past Sponsor / Partner Name</label>
+            <input type="text" name="snippet_title[]" class="form-control form-control-sm" placeholder="e.g. Red Bull / Databricks" required>
+          </div>
+          <div class="col-md-7">
+            <label class="form-label small fw-semibold">Industry &amp; Domain Tags (Comma-separated)</label>
+            <input type="text" name="snippet_tags[]" class="form-control form-control-sm" placeholder="e.g. fmcg, food, consumer, lifestyle" required>
+          </div>
+          <div class="col-12 mt-2">
+            <label class="form-label small fw-semibold">Association Proof Point &amp; Impact Metrics</label>
+            <textarea name="snippet_summary[]" rows="2" class="form-control form-control-sm" placeholder="Major Partner driving campus sampling, event branding, and student engagement..." required></textarea>
+          </div>
+        </div>
+      `;
+      container.appendChild(div);
+      attachDeleteHandler(div.querySelector('.remove-snippet-btn'));
+    });
+  }
+
+  function attachDeleteHandler(btn) {
+    if (!btn) return;
+    btn.addEventListener('click', (e) => {
+      const card = e.target.closest('.snippet-card');
+      if (card) card.remove();
+    });
+  }
+
+  document.querySelectorAll('.remove-snippet-btn').forEach(attachDeleteHandler);
+</script>
+{% endblock %}

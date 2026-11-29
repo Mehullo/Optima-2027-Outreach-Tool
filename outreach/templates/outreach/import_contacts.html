@@ -1,11 +1,11 @@
 {% extends "outreach/base.html" %}
 
-{% block title %}Import Contacts — CNS Outreach{% endblock %}
+{% block title %}Import Sponsor Contacts — Optima Outreach{% endblock %}
 {% block nav_import %}active{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
-  <div class="col-12 col-md-9 col-lg-6">
+  <div class="col-12 col-md-9 col-lg-7">
 
     <div class="mb-4">
       <a href="{% url 'outreach:dashboard' %}" class="text-decoration-none text-muted small">
@@ -16,7 +16,7 @@
     <div class="card shadow-sm border-0">
       <div class="card-header bg-dc-green text-white py-3 px-4">
         <h5 class="mb-0 fw-semibold">
-          <i class="bi bi-file-earmark-arrow-up me-2"></i>Import Contacts from Apollo CSV
+          <i class="bi bi-file-earmark-arrow-up me-2"></i>Import Corporate Sponsor Contacts (CSV / Excel)
         </h5>
       </div>
       <div class="card-body p-4">
@@ -24,15 +24,32 @@
         <!-- Expected format hint -->
         <div class="alert alert-info small mb-4">
           <i class="bi bi-info-circle-fill me-2"></i>
-          Upload a CSV exported from <strong>Apollo.io</strong>.
-          Required columns: <code>First Name</code>, <code>Last Name</code>,
-          <code>Company Name</code>, <code>Email</code>, <code>Industry</code>.
-          All other columns below are imported when present.
-          Contacts with duplicate emails are automatically skipped.
+          Upload a <strong>CSV or Excel (.xlsx, .xls)</strong> list of corporate sponsor leads — from Google Sheets, Excel, or Apollo.io.
+          <div class="mt-2">
+            <strong>Only <code>Email</code> is strictly required.</strong> Header names are flexible and case-insensitive: columns like <code>Company / Brand</code>, <code>Contact Name</code>, <code>Designation / Role</code>, <code>Industry / Sector</code>, <code>Notes / Pitch Context</code>, and <code>LinkedIn / Website</code> are automatically detected.
+          </div>
         </div>
 
         <form method="post" enctype="multipart/form-data" novalidate>
           {% csrf_token %}
+
+          <!-- Batch Industry Tag Selector -->
+          <div class="mb-4">
+            <label for="{{ form.industry_category.id_for_label }}" class="form-label fw-semibold">
+              {{ form.industry_category.label }}
+            </label>
+            {{ form.industry_category }}
+            <div class="form-text">{{ form.industry_category.help_text }}</div>
+          </div>
+
+          <!-- Default Association Format Hint -->
+          <div class="mb-4">
+            <label for="{{ form.association_type.id_for_label }}" class="form-label fw-semibold">
+              {{ form.association_type.label }}
+            </label>
+            {{ form.association_type }}
+            <div class="form-text">{{ form.association_type.help_text }}</div>
+          </div>
 
           <!-- File picker -->
           <div class="mb-4">
@@ -55,7 +72,7 @@
 
           <div class="d-flex gap-2">
             <button type="submit" class="btn btn-dc-green fw-semibold px-4">
-              <i class="bi bi-upload me-2"></i>Import
+              <i class="bi bi-upload me-2"></i>Import Contacts
             </button>
             <a href="{% url 'outreach:dashboard' %}" class="btn btn-outline-secondary px-4">
               Cancel
@@ -69,34 +86,61 @@
 
     <!-- Column reference card -->
     <div class="card shadow-sm border-0 mt-4">
-      <div class="card-header bg-light py-2 px-4">
+      <div class="card-header optima-card py-2 px-4">
         <span class="fw-semibold small text-muted">
-          <i class="bi bi-table me-1"></i>Apollo column → database field mapping
+          <i class="bi bi-table me-1"></i>Accepted Column Header Aliases &amp; Mapping
         </span>
       </div>
       <div class="card-body p-0">
         <table class="table table-sm table-striped mb-0 small">
-          <thead class="table-light">
+          <thead class="">
             <tr>
-              <th class="ps-4">Apollo Column</th>
-              <th>Saved As</th>
-              <th>Required?</th>
+              <th class="ps-4">Accepted Header Aliases</th>
+              <th>Saved Field</th>
+              <th>Required / Default</th>
             </tr>
           </thead>
           <tbody>
-            <tr><td class="ps-4"><code>First Name</code> + <code>Last Name</code></td><td>Contact Person</td><td class="text-danger fw-semibold">Required</td></tr>
-            <tr><td class="ps-4"><code>Company Name</code></td><td>Company Name</td><td class="text-danger fw-semibold">Required</td></tr>
-            <tr><td class="ps-4"><code>Email</code></td><td>Email (unique key)</td><td class="text-danger fw-semibold">Required</td></tr>
-            <tr><td class="ps-4"><code>Industry</code></td><td>Industry</td><td class="text-danger fw-semibold">Required</td></tr>
-            <tr><td class="ps-4"><code>Title</code></td><td>Job title (used as personalization context)</td><td class="text-muted">Optional</td></tr>
-            <tr><td class="ps-4"><code>Email Status</code></td><td>Skip filter only — not stored</td><td class="text-muted">Optional</td></tr>
-            <tr><td class="ps-4"><code>Work Direct Phone</code> / <code>Phone</code></td><td>Phone</td><td class="text-muted">Optional</td></tr>
-            <tr><td class="ps-4"><code>City</code></td><td>City</td><td class="text-muted">Optional</td></tr>
-            <tr><td class="ps-4"><code>State</code></td><td>State / Region</td><td class="text-muted">Optional</td></tr>
-            <tr><td class="ps-4"><code>Country</code></td><td>Country</td><td class="text-muted">Optional</td></tr>
-            <tr><td class="ps-4"><code>Website</code></td><td>Website</td><td class="text-muted">Optional</td></tr>
-            <tr><td class="ps-4"><code>LinkedIn URL</code></td><td>LinkedIn URL</td><td class="text-muted">Optional</td></tr>
-            <tr><td class="ps-4"><code>Keywords</code></td><td>Keywords / Tags</td><td class="text-muted">Optional</td></tr>
+            <tr>
+              <td class="ps-4"><code>Email</code>, <code>E-mail</code>, <code>Mail</code>, <code>Email Address</code>, <code>Contact Email</code></td>
+              <td>Email (unique key)</td>
+              <td><span class="badge bg-danger">Strictly Required</span></td>
+            </tr>
+            <tr>
+              <td class="ps-4"><code>Company / Brand</code>, <code>Company</code>, <code>Brand</code>, <code>Organization</code>, <code>Org</code></td>
+              <td>Company / Brand</td>
+              <td><span class="text-muted">Defaults to Corporate Brand</span></td>
+            </tr>
+            <tr>
+              <td class="ps-4"><code>Contact Name</code>, <code>Full Name</code>, <code>Name</code>, or <code>First Name</code> + <code>Last Name</code></td>
+              <td>Contact Person</td>
+              <td><span class="text-muted">Defaults to email handle / Team</span></td>
+            </tr>
+            <tr>
+              <td class="ps-4"><code>Designation / Role</code>, <code>Designation</code>, <code>Role</code>, <code>Title</code>, <code>Job Title</code></td>
+              <td>Designation / Role</td>
+              <td><span class="text-muted">Defaults to Brand &amp; Partnerships Lead</span></td>
+            </tr>
+            <tr>
+              <td class="ps-4"><code>Industry / Sector</code>, <code>Industry</code>, <code>Sector</code>, <code>Domain</code>, <code>Vertical</code></td>
+              <td>Industry Category</td>
+              <td><span class="text-muted">Auto-normalized or overridden by Batch Industry Tag</span></td>
+            </tr>
+            <tr>
+              <td class="ps-4"><code>Notes / Pitch Context</code>, <code>Company Notes</code>, <code>Notes</code>, <code>Comments</code>, <code>About</code></td>
+              <td>Pitch Context</td>
+              <td><span class="text-muted">Fed directly to unified Vertex AI prompt</span></td>
+            </tr>
+            <tr>
+              <td class="ps-4"><code>Association Type</code>, <code>Pitch Format</code>, <code>Sponsorship Tier</code></td>
+              <td>Association Hint</td>
+              <td><span class="text-muted">Defaults to Auto (AI decides)</span></td>
+            </tr>
+            <tr>
+              <td class="ps-4"><code>Website</code>, <code>LinkedIn URL</code>, <code>Phone</code>, <code>City</code>, <code>State</code>, <code>Country</code>, <code>Keywords</code></td>
+              <td>Respective fields</td>
+              <td><span class="text-muted">Optional</span></td>
+            </tr>
           </tbody>
         </table>
       </div>

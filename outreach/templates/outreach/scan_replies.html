@@ -1,6 +1,6 @@
 {% extends "outreach/base.html" %}
 
-{% block title %}Scan Replies — 180DC Outreach{% endblock %}
+{% block title %}Scan Replies — Optima Outreach{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
@@ -65,7 +65,7 @@
       <div class="card-body p-0">
         <div class="table-responsive">
           <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+            <thead class="">
               <tr>
                 <th class="ps-4">Company</th>
                 <th>Subject</th>
@@ -91,7 +91,7 @@
                   {% elif reply.sentiment == "Not Interested" %}
                     <span class="badge text-bg-dark">Not Interested</span>
                   {% else %}
-                    <span class="badge text-bg-light border">Unknown</span>
+                    <span class="badge text-optima-card border">Unknown</span>
                   {% endif %}
                 </td>
                 <td class="text-muted small">{{ reply.received_at|date:"M d, Y H:i" }}</td>

@@ -1,34 +1,48 @@
 # Environment & secrets
 .env
+.env.*
+!.env.example
 credentials.py
+credentials.json
+token.json
 
-# Python
+# Python & Test Caches
 __pycache__/
 *.py[cod]
 *.pyo
 *.pyd
+!pyarmor_runtime_000000/pyarmor_runtime.pyd
 *.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
 dist/
 build/
+
+# OS & Editor Artifacts
+.DS_Store
+Thumbs.db
+*.swp
 
 # Virtual environment
 venv/
 .venv/
 
-# Django
+# Django & Local Outputs
 db.sqlite3
+db.sqlite3-journal
 *.log
 media/
 staticfiles/
 generated_emails*.json
 generated_emails*.txt
 failed_recipients*.json
-apollo_contacts*.csv
-!apollo_contacts.example.csv
 *.xlsx
 *.xls
 
 # Celery filesystem broker messages
 celery_broker/*
 !celery_broker/.gitkeep
-

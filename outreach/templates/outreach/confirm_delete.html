@@ -1,6 +1,6 @@
 {% extends "outreach/base.html" %}
 
-{% block title %}Delete Contact — CNS Outreach{% endblock %}
+{% block title %}Delete Contact — Optima Outreach{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
@@ -22,7 +22,7 @@
         <p class="mb-1">
           You are about to permanently delete:
         </p>
-        <ul class="list-unstyled bg-light rounded p-3 my-3">
+        <ul class="list-unstyled optima-card rounded p-3 my-3">
           <li><strong>Name:</strong> {{ client.contact_person }}</li>
           {% if client.title %}<li><strong>Title:</strong> {{ client.title }}</li>{% endif %}
           <li><strong>Company:</strong> {{ client.company_name }}</li>

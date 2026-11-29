@@ -136,13 +136,14 @@ ROOT_URLCONF = "cns_app.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "outreach.context_processors.outreach_nav_counts",
             ],
         },
     },
@@ -154,18 +155,28 @@ WSGI_APPLICATION = "cns_app.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-_database_url = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'db.sqlite3'}")
-_database_uses_network = not _database_url.lower().startswith("sqlite")
-DATABASES = {
-    "default": dj_database_url.config(
-        default=_database_url,
-        conn_max_age=_env_int("DATABASE_CONN_MAX_AGE", 600),
-        conn_health_checks=True,
-        ssl_require=_env_bool(
-            "DATABASE_SSL_REQUIRE", default=IS_PRODUCTION and _database_uses_network
-        ),
-    )
-}
+_database_url = os.getenv("DATABASE_URL")
+if _database_url and not _database_url.lower().startswith("sqlite"):
+    DATABASES = {
+        "default": dj_database_url.config(
+            default=_database_url,
+            conn_max_age=_env_int("DATABASE_CONN_MAX_AGE", 600),
+            conn_health_checks=True,
+            ssl_require=_env_bool("DATABASE_SSL_REQUIRE", default=IS_PRODUCTION),
+        )
+    }
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+            "CONN_MAX_AGE": 0,
+            "CONN_HEALTH_CHECKS": True,
+            "OPTIONS": {
+                "timeout": 25,
+            },
+        }
+    }
 
 
 # Password validation
@@ -239,22 +250,67 @@ EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER)
 OUTREACH_CC_EMAILS = os.getenv("OUTREACH_CC_EMAILS", "")  # comma-separated
+OUTREACH_BATCH_DELAY_SECONDS = _env_float("OUTREACH_BATCH_DELAY_SECONDS", 2.5)
 
 # ---------------------------------------------------------------------------
-# Google Gemini AI. New AI Studio keys are Gemini-only credentials. Keep other
-# Google services on separately named credentials instead of sharing this key.
+# Google Cloud Vertex AI (strictly via Application Default Credentials / ADC).
+# Run `gcloud auth application-default login` locally; do not use API keys.
 # ---------------------------------------------------------------------------
-# GOOGLE_API_KEY remains a legacy Gemini fallback only. New deployments should
-# use GEMINI_API_KEY and keep unrelated Google service credentials separate.
-GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "").strip()
-GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY", "") or GOOGLE_API_KEY).strip()
-GOOGLE_CLOUD_API_KEY = os.getenv("GOOGLE_CLOUD_API_KEY", "").strip()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GOOGLE_CLOUD_PROJECT = os.getenv("GOOGLE_CLOUD_PROJECT", "").strip()
+GOOGLE_CLOUD_LOCATION = (
+    os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1").strip() or "us-central1"
+)
+GEMINI_LITE_MODEL = (
+    os.getenv("GEMINI_LITE_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+)
+GEMINI_MEDIUM_MODEL = (
+    os.getenv("GEMINI_MEDIUM_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
+)
+GEMINI_FRONTIER_MODEL = (
+    os.getenv("GEMINI_FRONTIER_MODEL", "gemini-4-hydrogen").strip() or "gemini-4-hydrogen"
+)
+GEMINI_MODEL = (
+    os.getenv("GEMINI_MODEL", GEMINI_FRONTIER_MODEL).strip() or GEMINI_FRONTIER_MODEL
+)
 GEMINI_REQUEST_TIMEOUT_SECONDS = _env_int("GEMINI_REQUEST_TIMEOUT_SECONDS", 60)
 GEMINI_MAX_RETRIES = _env_int("GEMINI_MAX_RETRIES", 3)
 GEMINI_RETRY_BASE_SECONDS = _env_float("GEMINI_RETRY_BASE_SECONDS", 0.5)
 # Never send a generic email merely because AI failed unless an operator opts in.
 ALLOW_STATIC_EMAIL_FALLBACK = _env_bool("ALLOW_STATIC_EMAIL_FALLBACK", default=False)
+
+# ---------------------------------------------------------------------------
+# Candidate Context Engine (2-Tier CV & Project Snippets + Batch Context Cache)
+# ---------------------------------------------------------------------------
+CANDIDATE_PROFILE_PATH = os.getenv(
+    "CANDIDATE_PROFILE_PATH",
+    str(BASE_DIR / "data" / "candidate_profile.json"),
+)
+CV_DRIVE_URL = os.getenv(
+    "CV_DRIVE_URL",
+    "https://drive.google.com/file/d/your-cv-id/view?usp=sharing",
+)
+CV_DELIVERY_MODE = os.getenv("CV_DELIVERY_MODE", "link").strip().lower()
+CV_ATTACHMENT_PATH = os.getenv(
+    "CV_ATTACHMENT_PATH",
+    str(BASE_DIR / "data" / "candidate_cv.pdf"),
+)
+MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_URL = "/media/"
+CV_CACHE_PATH = os.getenv(
+    "CV_CACHE_PATH",
+    str(BASE_DIR / "media" / "cache" / "cv_cached.pdf"),
+)
+LINKEDIN_URL = os.getenv(
+    "LINKEDIN_URL",
+    "",
+)
+SIGNATURE_LOGO_PATH = os.getenv(
+    "SIGNATURE_LOGO_PATH",
+    str(BASE_DIR / "assets" / "signature_logo.png"),
+)
+VERTEX_CONTEXT_CACHE_ENABLED = _env_bool("VERTEX_CONTEXT_CACHE_ENABLED", default=True)
+VERTEX_CONTEXT_CACHE_MIN_BATCH = _env_int("VERTEX_CONTEXT_CACHE_MIN_BATCH", 30)
+VERTEX_CONTEXT_CACHE_TTL_SECONDS = _env_int("VERTEX_CONTEXT_CACHE_TTL_SECONDS", 900)
 
 # ---------------------------------------------------------------------------
 # IMAP (for scanning replies)
@@ -282,7 +338,7 @@ if IS_PRODUCTION and MAILBOX_ENCRYPTION_KEY == SECRET_KEY:
 # ---------------------------------------------------------------------------
 # Follow-up settings
 # ---------------------------------------------------------------------------
-FOLLOWUP_INTERVALS_DAYS = [3, 7, 14]  # days between each follow-up round
+FOLLOWUP_INTERVALS_DAYS = [3, 5, 9]  # calendar days between each follow-up round
 MAX_FOLLOWUPS = 3
 
 

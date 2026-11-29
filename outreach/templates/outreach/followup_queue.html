@@ -1,0 +1,510 @@
+{% extends "outreach/base.html" %}
+
+{% block title %}Follow-up Queue — Optima Outreach{% endblock %}
+{% block nav_followups %}active{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+
+  <!-- Header Section -->
+  <section class="surface-card fade-rise mb-4">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="filter-section-title mb-1">
+          <i class="bi bi-arrow-repeat me-1"></i>Manual Control Center · Zero Unattended Daemons
+        </div>
+        <h1 class="h3 mb-1 fw-bold">Sponsor Follow-up Queue</h1>
+        <p class="section-note mb-0">
+          Strictly local-first: Follow-up emails use calendar-day intervals (3, 5, 9 days), run pre-flight inbox sync, and are only dispatched when you click <strong>Send</strong>.
+        </p>
+      </div>
+
+      {% if due_count > 0 %}
+        <button type="button" class="btn btn-warning fw-bold px-4 text-dark shadow-sm" data-bs-toggle="modal" data-bs-target="#confirmBatchModal">
+          <i class="bi bi-lightning-charge-fill me-1"></i>⚡ Send All Due Follow-ups ({{ due_count }})
+        </button>
+      {% else %}
+        <button type="button" class="btn btn-outline-secondary fw-semibold px-4" disabled title="No follow-ups are currently due">
+          <i class="bi bi-lightning-charge me-1"></i>⚡ Send All Due Follow-ups (0)
+        </button>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Metric Tiles -->
+  <section class="stats-grid fade-rise mb-4">
+    <div class="stat-tile">
+      <div class="stat-label">In Follow-up Pipeline</div>
+      <div class="stat-value">{{ candidates|length }}</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-label">Due For Action</div>
+      <div class="stat-value {% if due_count > 0 %}text-warning{% endif %}">{{ due_count }}</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-label">Max Rounds / Recipient</div>
+      <div class="stat-value">{{ max_followups }}</div>
+    </div>
+  </section>
+
+  <!-- Filter & Tab Bar -->
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="small text-muted">
+        <i class="bi bi-shield-check text-success me-1"></i>
+        <strong>Replied</strong> and <strong>Bounced</strong> sponsors are automatically excluded from follow-ups.
+      </div>
+
+      <!-- Due Only Toggle -->
+      <div>
+        {% if due_only %}
+          <a href="{% url 'outreach:followup_queue' %}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-funnel me-1"></i>Show All Active Sponsors
+          </a>
+        {% else %}
+          <a href="?due_only=1" class="btn btn-sm btn-outline-dc-green fw-semibold">
+            <i class="bi bi-clock-history me-1"></i>Show Due Only ({{ due_count }})
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Candidates Ledger Table -->
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class=" small">
+            <tr>
+              <th scope="col" class="ps-3" style="width: 40px;">
+                <input type="checkbox" id="selectAllFollowupsCheckbox" class="form-check-input" title="Select / Deselect All">
+              </th>
+              <th scope="col">Company / Brand</th>
+              <th scope="col">Contact &amp; Role</th>
+              <th scope="col">Industry</th>
+              <th scope="col">Current Stage</th>
+              <th scope="col">Next Due / Status</th>
+              <th scope="col">Last Contacted</th>
+              <th scope="col" class="text-center pe-4">Manual Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in candidates %}
+              <tr>
+                <td class="ps-3">
+                  {% if c.status == "Replied" or c.status == "REPLIED" or c.has_replied or c.replied_at or c.status == "Bounced" or c.status == "BOUNCED" or c.bounced_at %}
+                  <input
+                    type="checkbox"
+                    class="form-check-input followup-row-checkbox opacity-40"
+                    disabled
+                    title="Disabled: Target has replied or bounced"
+                  >
+                  {% else %}
+                  <input
+                    type="checkbox"
+                    class="form-check-input followup-row-checkbox"
+                    name="selected_targets"
+                    value="{{ c.pk }}"
+                    data-name="{{ c.contact_person|default:'Unknown' }}"
+                    data-company="{{ c.company_name|default:'Unknown' }}"
+                    data-stage="{{ c.next_stage_label|default:'Follow-up' }}"
+                    {% if c.is_followup_due %}data-due="1"{% else %}data-due="0"{% endif %}
+                  >
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="fw-bold">{{ c.company_name }}</div>
+                  {% if c.research_lab %}
+                    <div class="small text-muted"><i class="bi bi-building me-1"></i>{{ c.research_lab }}</div>
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="fw-semibold">{{ c.contact_person }}</div>
+                  <div class="small text-muted">{{ c.title|default:c.email }}</div>
+                </td>
+                <td>
+                  <span class="badge optima-pill-soft">{{ c.industry_category|default:c.industry|default:"Other" }}</span>
+                </td>
+                <td>
+                  <div class="d-flex flex-column gap-1">
+                    <span class="badge text-bg-secondary w-fit">Stage {{ c.followup_stage }} ({{ c.followup_count }}/{{ max_followups }})</span>
+                    {% if c.next_target_stage <= 3 %}
+                      <span class="badge text-bg-warning text-dark w-fit"><i class="bi bi-arrow-right-short"></i>{{ c.next_stage_label }}</span>
+                    {% else %}
+                      <span class="badge text-bg-success w-fit"><i class="bi bi-check-all"></i>Completed</span>
+                    {% endif %}
+                  </div>
+                </td>
+                <td>
+                  {% if c.is_followup_due %}
+                    <span class="badge text-bg-danger fw-semibold">
+                      <i class="bi bi-exclamation-circle-fill me-1"></i>Due Now ({{ c.next_stage_label }})
+                    </span>
+                  {% elif c.next_followup_due_at %}
+                    <span class="badge text-optima-card border text-muted">
+                      Scheduled {{ c.next_followup_due_at|date:"M d, Y" }}
+                    </span>
+                  {% elif c.next_followup_at %}
+                    <span class="badge text-optima-card border text-muted">
+                      Scheduled {{ c.next_followup_at|date:"M d, Y" }}
+                    </span>
+                  {% else %}
+                    <span class="badge text-optima-card border text-muted">Complete</span>
+                  {% endif %}
+                </td>
+                <td class="small">
+                  {% if c.last_contacted_at %}
+                    <div>{{ c.last_contacted_at|date:"M d, Y" }}</div>
+                    <div class="text-muted">
+                      {% if c.days_elapsed == 0 %}Today{% else %}{{ c.days_elapsed }} day{{ c.days_elapsed|pluralize }} ago{% endif %}
+                    </div>
+                  {% else %}
+                    <span class="text-muted fst-italic">—</span>
+                  {% endif %}
+                </td>
+                <td class="text-center pe-4">
+                  <div class="d-flex justify-content-center gap-1">
+                    {% if c.status == "Replied" or c.status == "REPLIED" or c.has_replied or c.replied_at %}
+                    <button type="button" class="btn btn-sm btn-outline-secondary opacity-40 cursor-not-allowed" disabled title="Disabled: Recipient replied">
+                      <i class="bi bi-send me-1"></i>Replied
+                    </button>
+                    {% elif c.status == "Bounced" or c.status == "BOUNCED" or c.bounced_at %}
+                    <button type="button" class="btn btn-sm btn-outline-secondary opacity-40 cursor-not-allowed" disabled title="Disabled: Address bounced">
+                      <i class="bi bi-send me-1"></i>Bounced
+                    </button>
+                    {% else %}
+                    <form method="post" action="{% url 'outreach:send_single_followup' c.pk %}" class="m-0" onsubmit="return preventDoubleSubmitFollowup(this, event)">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-sm btn-outline-warning text-light fw-semibold" title="Send {{ c.next_stage_label }} to {{ c.contact_person }}">
+                        <i class="bi bi-send me-1"></i>Send {{ c.next_stage_label }}
+                      </button>
+                    </form>
+                    {% endif %}
+                    <a href="{% url 'outreach:client_thread' c.pk %}" class="btn btn-sm btn-outline-secondary" title="View email thread">
+                      <i class="bi bi-chat-dots"></i>
+                    </a>
+                  </div>
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="8" class="text-center py-5 text-muted">
+                  <i class="bi bi-check-circle-fill fs-2 text-success d-block mb-2"></i>
+                  <h6>No follow-ups waiting in queue</h6>
+                  <p class="small text-muted mb-0">
+                    Either all eligible contacts have replied, reached {{ max_followups }} rounds, or haven't elapsed their interval yet.
+                  </p>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Selection Toolbar for Follow-up Queue -->
+  <div id="followupSelectionBar" class="position-fixed bottom-0 start-50 translate-middle-x mb-4 shadow-lg p-2 px-3 optima-card border rounded-pill d-none" style="z-index: 1050; min-width: 440px; max-width: 95vw;">
+    <div class="d-flex align-items-center justify-content-between gap-3">
+      <span class="badge bg-warning text-dark rounded-pill px-3 py-2 fs-6" id="followupSelectedBadge">0 selected</span>
+      <div class="d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-warning text-dark btn-sm rounded-pill px-4 fw-bold" id="sendSelectedFollowupsBtn">
+          <i class="bi bi-lightning-charge-fill me-1"></i>Send Selected (<span id="followupSelectedCountBtn">0</span>)
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2" id="deselectAllFollowupsBtn" title="Deselect All">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock content %}
+
+{% block modals %}
+  <!-- Selected Follow-ups Confirmation Modal -->
+  <div class="modal fade" id="confirmSelectedModal" tabindex="-1" aria-labelledby="confirmSelectedModalLabel" aria-hidden="true" style="z-index: 9999;">
+    <div class="modal-dialog modal-dialog-centered modal-lg" style="position: relative; z-index: 10000; pointer-events: auto;">
+      <div class="modal-content border-0 shadow-2xl rounded-4 overflow-hidden" style="position: relative; z-index: 10001; pointer-events: auto;">
+        <div class="modal-header bg-warning text-dark py-3 px-4">
+          <h5 class="modal-title fw-bold" id="confirmSelectedModalLabel">
+            <i class="bi bi-lightning-charge-fill me-2"></i>Confirm Selected Follow-up Dispatch
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="alert alert-warning border-0 mb-3">
+            Ready to dispatch follow-up emails for <strong id="modalSelectedCountText">0</strong> selected contact(s) sequentially with rate limiting.
+          </div>
+          <div class="table-responsive border rounded" style="max-height: 240px; overflow-y: auto;">
+            <table class="table table-sm table-striped align-middle mb-0">
+              <thead class=" small">
+                <tr>
+                  <th class="ps-3">Recipient</th>
+                  <th>Institution / Company</th>
+                  <th class="pe-3">Designated Tier</th>
+                </tr>
+              </thead>
+              <tbody class="small" id="modalSelectedTargetRows"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal-footer optima-card px-4 py-3">
+          <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal">Cancel</button>
+          <form id="selectedFollowupsForm" method="post" action="{% url 'outreach:followup_queue' %}" class="m-0" onsubmit="return preventDoubleSubmitFollowup(this, event)">
+            {% csrf_token %}
+            <div id="selectedFollowupHiddenInputs"></div>
+            <button type="submit" class="btn btn-warning text-dark fw-bold px-4 shadow-sm">
+              <i class="bi bi-send-fill me-1"></i>Confirm & Send Selected
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Safety Confirmation Modal for Batch Follow-up Dispatch -->
+  {% if due_count > 0 %}
+    <div class="modal fade" id="confirmBatchModal" tabindex="-1" aria-labelledby="confirmBatchModalLabel" aria-hidden="true" style="z-index: 9999;">
+      <div class="modal-dialog modal-dialog-centered modal-lg" style="position: relative; z-index: 10000; pointer-events: auto;">
+        <div class="modal-content border-0 shadow-2xl rounded-4 overflow-hidden" style="position: relative; z-index: 10001; pointer-events: auto;">
+          <div class="modal-header bg-dark text-white py-3 px-4">
+            <h5 class="modal-title fw-bold" id="confirmBatchModalLabel">
+              <i class="bi bi-shield-exclamation text-warning me-2"></i>Confirm Batch Follow-up Dispatch
+            </h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body p-4">
+            <!-- Summary Breakdown Banner -->
+            <div class="alert alert-warning border-0 d-flex align-items-center mb-4">
+              <i class="bi bi-info-circle-fill fs-3 text-warning me-3"></i>
+              <div>
+                <div class="fw-bold mb-1">
+                  Ready to send {{ due_count }} follow-up{{ due_count|pluralize }}:
+                </div>
+                <div class="d-flex flex-wrap gap-2 small">
+                  {% if due_stage_1_count > 0 %}
+                    <span class="badge text-optima-card border text-light"><strong>{{ due_stage_1_count }}</strong> at Stage 1 (3 Days)</span>
+                  {% endif %}
+                  {% if due_stage_2_count > 0 %}
+                    <span class="badge text-optima-card border text-light"><strong>{{ due_stage_2_count }}</strong> at Stage 2 (5 Days)</span>
+                  {% endif %}
+                  {% if due_stage_3_count > 0 %}
+                    <span class="badge text-optima-card border text-light"><strong>{{ due_stage_3_count }}</strong> at Stage 3 (9 Days)</span>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+
+            <p class="small text-muted mb-3">
+              <i class="bi bi-hourglass-split text-primary me-1"></i>Follow-ups are processed sequentially with a controlled 2–3 second delay between dispatches to maintain healthy mailbox reputation and honor SMTP limits.
+            </p>
+
+            <!-- Scannable Preview Table -->
+            <div class="table-responsive border rounded" style="max-height: 260px; overflow-y: auto;">
+              <table class="table table-sm table-striped align-middle mb-0">
+                <thead class=" small">
+                  <tr>
+                    <th class="ps-3">Recipient</th>
+                    <th>Target Institution / Company</th>
+                    <th>Current Stage</th>
+                    <th class="pe-3">Designated Tier</th>
+                  </tr>
+                </thead>
+                <tbody class="small">
+                  {% for c in due_candidates %}
+                    <tr>
+                      <td class="ps-3 fw-semibold">{{ c.contact_person }}</td>
+                      <td>{{ c.company_name }}</td>
+                      <td><span class="badge text-bg-secondary">Stage {{ c.followup_stage }}</span></td>
+                      <td class="pe-3"><span class="badge text-bg-warning text-dark">{{ c.next_stage_label }}</span></td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="modal-footer optima-card px-4 py-3">
+            <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal">Cancel</button>
+            <form method="post" action="{% url 'outreach:followup_queue' %}" class="m-0" onsubmit="return preventDoubleSubmitFollowup(this, event)">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-warning fw-bold px-4 text-dark shadow-sm">
+                <i class="bi bi-send-fill me-2"></i>Confirm & Send Batch ({{ due_count }})
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+{% endblock modals %}
+
+{% block extra_scripts %}
+<script>
+function preventDoubleSubmitFollowup(formElement, event) {
+  if (formElement.dataset.submitting === 'true') {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    return false;
+  }
+  formElement.dataset.submitting = 'true';
+  const submitBtn = formElement.querySelector('button[type="submit"], input[type="submit"]');
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.classList.add('opacity-50', 'pointer-events-none');
+    submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Queueing...';
+  }
+  return true;
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+  const selectAll = document.getElementById('selectAllFollowupsCheckbox');
+  const rowCheckboxes = Array.from(document.querySelectorAll('.followup-row-checkbox'));
+  const selectionBar = document.getElementById('followupSelectionBar');
+  const selectedBadge = document.getElementById('followupSelectedBadge');
+  const sendSelectedBtn = document.getElementById('sendSelectedFollowupsBtn');
+  const countBtn = document.getElementById('followupSelectedCountBtn');
+  const deselectBtn = document.getElementById('deselectAllFollowupsBtn');
+
+  const confirmModalEl = document.getElementById('confirmSelectedModal');
+  const confirmModal = new bootstrap.Modal(confirmModalEl);
+  const confirmBatchModalEl = document.getElementById('confirmBatchModal');
+  const modalCountText = document.getElementById('modalSelectedCountText');
+  const modalTargetRows = document.getElementById('modalSelectedTargetRows');
+  const hiddenInputsContainer = document.getElementById('selectedFollowupHiddenInputs');
+
+  // Relocate modal elements directly under document.body to prevent parent stacking contexts from trapping them
+  [confirmModalEl, confirmBatchModalEl].forEach(el => {
+    if (el && el.parentElement !== document.body) {
+      document.body.appendChild(el);
+    }
+  });
+
+  if (confirmModalEl) {
+    confirmModalEl.addEventListener('shown.bs.modal', function () {
+      confirmModalEl.style.zIndex = '9999';
+      document.querySelectorAll('.modal-backdrop').forEach(el => {
+        el.style.zIndex = '9990';
+      });
+    });
+  }
+  if (confirmBatchModalEl) {
+    confirmBatchModalEl.addEventListener('shown.bs.modal', function () {
+      confirmBatchModalEl.style.zIndex = '9999';
+      document.querySelectorAll('.modal-backdrop').forEach(el => {
+        el.style.zIndex = '9990';
+      });
+    });
+  }
+
+  function updateFollowupSelection() {
+    const selected = rowCheckboxes.filter(cb => cb.checked);
+    const count = selected.length;
+
+    if (count > 0) {
+      selectionBar.classList.remove('d-none');
+      selectedBadge.textContent = count + ' selected';
+      countBtn.textContent = count;
+      if (selectAll) {
+        selectAll.checked = (count === rowCheckboxes.length);
+        selectAll.indeterminate = (count > 0 && count < rowCheckboxes.length);
+      }
+    } else {
+      selectionBar.classList.add('d-none');
+      if (selectAll) {
+        selectAll.checked = false;
+        selectAll.indeterminate = false;
+      }
+    }
+  }
+
+  if (selectAll) {
+    selectAll.addEventListener('change', function () {
+      const checked = selectAll.checked;
+      rowCheckboxes.forEach(cb => { cb.checked = checked; });
+      updateFollowupSelection();
+    });
+  }
+
+  rowCheckboxes.forEach(cb => {
+    cb.addEventListener('change', updateFollowupSelection);
+  });
+
+  if (deselectBtn) {
+    deselectBtn.addEventListener('click', function () {
+      rowCheckboxes.forEach(cb => { cb.checked = false; });
+      if (selectAll) selectAll.checked = false;
+      updateFollowupSelection();
+    });
+  }
+
+  function sanitizeText(str) {
+    if (!str) return '';
+    try {
+      if (str.indexOf('\\u') !== -1) {
+        str = JSON.parse(`"${str.replace(/"/g, '\\"')}"`);
+      }
+    } catch (e) {}
+    return str;
+  }
+
+  confirmModalEl.addEventListener('hidden.bs.modal', function () {
+    document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+    document.body.classList.remove('modal-open');
+    document.body.style.removeProperty('padding-right');
+    document.body.style.removeProperty('overflow');
+  });
+
+  if (sendSelectedBtn) {
+    sendSelectedBtn.addEventListener('click', function () {
+      const selected = rowCheckboxes.filter(cb => cb.checked);
+      modalCountText.textContent = selected.length;
+
+      const maxPreview = 5;
+      const previewItems = selected.slice(0, maxPreview);
+      const remaining = selected.length - maxPreview;
+
+      modalTargetRows.innerHTML = '';
+      previewItems.forEach(cb => {
+        const tr = document.createElement('tr');
+        const tdName = document.createElement('td');
+        tdName.className = 'ps-3 fw-semibold text-truncate';
+        tdName.textContent = sanitizeText(cb.dataset.name);
+
+        const tdCompany = document.createElement('td');
+        tdCompany.className = 'text-truncate';
+        tdCompany.textContent = sanitizeText(cb.dataset.company);
+
+        const tdStage = document.createElement('td');
+        tdStage.className = 'pe-3';
+        tdStage.innerHTML = `<span class="badge text-bg-warning text-dark">${sanitizeText(cb.dataset.stage)}</span>`;
+
+        tr.appendChild(tdName);
+        tr.appendChild(tdCompany);
+        tr.appendChild(tdStage);
+        modalTargetRows.appendChild(tr);
+      });
+
+      if (remaining > 0) {
+        const moreTr = document.createElement('tr');
+        const moreTd = document.createElement('td');
+        moreTd.setAttribute('colspan', '3');
+        moreTd.className = 'ps-3 py-2 fw-medium text-muted fst-italic';
+        moreTd.textContent = `+ ${remaining} more contact${remaining === 1 ? '' : 's'}`;
+        moreTr.appendChild(moreTd);
+        modalTargetRows.appendChild(moreTr);
+      }
+
+      hiddenInputsContainer.innerHTML = selected.map(cb => `
+        <input type="hidden" name="selected_targets" value="${cb.value}">
+      `).join('');
+
+      confirmModal.show();
+    });
+  }
+});
+</script>
+{% endblock extra_scripts %}

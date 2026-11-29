@@ -1,6 +1,6 @@
 {% extends "outreach/base.html" %}
 
-{% block title %}Run Outreach Campaign - CNS Outreach{% endblock %}
+{% block title %}Run Outreach Campaign — Optima Outreach{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
@@ -22,7 +22,7 @@
           </div>
         {% else %}
           <div class="alert alert-warning">
-            <strong>Gemini is not configured.</strong> Set <code>GEMINI_API_KEY</code>.
+            <strong>Gemini is not configured.</strong> Set <code>GOOGLE_CLOUD_PROJECT</code> and run <code>gcloud auth application-default login</code>.
             {% if fallback_enabled %}Explicit static fallback is enabled.{% else %}Sending is blocked so generic template mail cannot be sent accidentally.{% endif %}
           </div>
         {% endif %}
@@ -34,7 +34,7 @@
         {% if not_contacted_count == 0 %}
           <div class="alert alert-warning mb-0">No contacts with status <em>Not Contacted</em> are eligible.</div>
         {% else %}
-          <form method="post" novalidate>
+          <form method="post" novalidate onsubmit="return preventDoubleSubmitCampaign(this, event)">
             {% csrf_token %}
             <div class="mb-4">
               <label for="id_campaign_id" class="form-label fw-semibold">Campaign template <span class="text-muted fw-normal">(optional)</span></label>
@@ -60,7 +60,7 @@
                 <i class="bi bi-eye me-1"></i>Preview built-in fallback template
               </a>
               <div class="collapse mt-2" id="templatePreview">
-                <div class="card border-0 bg-light"><div class="card-body py-2 px-3">
+                <div class="card border-0 optima-card"><div class="card-body py-2 px-3">
                   <p class="mb-1 small text-muted"><strong>Subject:</strong> {{ default_subject }}</p>
                   <pre class="mb-0 small" style="white-space: pre-wrap; font-family: inherit;">{{ default_body }}</pre>
                 </div></div>
@@ -85,6 +85,25 @@
 
 {% block extra_scripts %}
 <script>
+  let isCampaignSubmitting = false;
+  function preventDoubleSubmitCampaign(formElement, event) {
+    if (isCampaignSubmitting) {
+      if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return false;
+    }
+    isCampaignSubmitting = true;
+    const launchBtn = document.getElementById('launchBtn');
+    if (launchBtn) {
+      launchBtn.disabled = true;
+      launchBtn.classList.add('opacity-50', 'pointer-events-none');
+      launchBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Queueing Campaign...';
+    }
+    return true;
+  }
+
   const checkbox = document.getElementById('id_confirm_send');
   const launchButton = document.getElementById('launchBtn');
   if (checkbox && launchButton) {

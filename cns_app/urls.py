@@ -16,14 +16,9 @@ Including another URLconf
 """
 
 from django.contrib import admin
-from django.contrib.auth.views import LogoutView
 from django.urls import include, path
-
-from outreach.views import AppLoginView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("login/", AppLoginView.as_view(), name="login"),
-    path("logout/", LogoutView.as_view(next_page="login"), name="logout"),
     path("", include("outreach.urls", namespace="outreach")),
 ]

@@ -1,299 +1,125 @@
-# CNS Outreach
+# Optima Outreach — AI Corporate Sponsorship & Association Platform
 
-A Django application for personalized email outreach, automated follow-ups, reply detection, sentiment analysis, and team activity tracking.
+**Optima Outreach** is a local-first web application built for **Optima** (the annual Techno-Optimization Fest of the Department of Industrial & Systems Engineering, **IIT Kharagpur**, est. 1973). It drafts, dispatches, and tracks personalized corporate sponsorship and partnership outreach emails across diverse industries — powered strictly by **Google Cloud Vertex AI (Gemini via ADC)**.
 
-## Requirements
+---
 
-Local development requires:
+## Core Capabilities
 
-- Python 3.12 or newer
-- A Gemini API key
-- A Gmail or Google Workspace account with 2-Step Verification and an app password
-- Git
+- **Unified Adaptive Prompt Architecture (Stages 0–3):** One editable prompt track (`optima_sponsorship`) that automatically adapts the pitch per company using its `industry_category` and live **Google Search grounding**:
+  - **Consumer / FMCG / Food & Beverage / Automobile / Lifestyle / Entertainment:** Pitches high-energy youth visibility across 15,000+ IIT Kharagpur students (80% aged 18–25), interactive campus stalls, product sampling/demos, flagship branding, and digital campaigns.
+  - **Tech / Software / AI / Analytics / Supply Chain / Consulting / FinTech / EdTech / Manufacturing:** Pitches co-hosting live Hackathons, Case Study / Model-Building Competitions (citing our Blue Yonder NLP.py benchmark: 186 teams, 24,000+ Unstop views), or hands-on Workshops/Seminars across 23 IITs, 21 IIMs, and 31 NITs.
+- **Token-Efficient Past Sponsorship Context Engine (2-Tier):** Instead of dumping multi-page brochures into every prompt, injects only the ~60-word **Optima Fest Overview** plus the **top 2–3 industry-matched past sponsors** (Optym, Air India, Blue Yonder, TCS, FlexSim, Delhivery & Sabre, GeeksforGeeks, Owl Prints / Woman's Era / CampusVarta).
+- **Automated Sponsorship Brochure Delivery:**
+  - **Stage 0 (Initial Pitch):** Automatically attaches the cached Google Drive brochure PDF as `Optima_IITKGP_Association_Proposal.pdf` with zero body hyperlinks.
+  - **Stages 1–3 (Follow-ups):** Skips the PDF attachment and includes only the inline Google Drive link.
+- **Batch CSV / Excel Import with Industry Tagging:** Upload spreadsheets with flexible headers (`Company / Brand`, `Contact Name`, `Designation / Role`, `Email`, `Industry / Sector`, `Notes / Pitch Context`, `LinkedIn / Website`) and either auto-detect each row's industry or apply a single batch industry tag to the entire upload.
+- **Local-First Manual Follow-Up Control:** Designed for intermittent laptop execution (no unattended background send daemons). Calendar-day follow-up intervals (`3 / 5 / 9` days), pre-flight IMAP inbox sync, and strict exclusion for `Replied` or `Bounced` contacts.
 
-Redis is **not required for the first local test**. The example development configuration runs Celery tasks eagerly in the Django process. Redis and a Celery worker should be used for shared or production deployments.
+---
 
-## Clone and install
+## Quick Start (Beginner Setup)
 
-```bash
-git clone <repository-url>
-cd CNS_App
+### 1. Prerequisites
+- **OS & Python Runtime (Required for PyArmor Build):** Windows (`x86_64` / `amd64`) with **Python 3.14** (specifically built with Python 3.14.7)
+- Google Cloud CLI (`gcloud`) with a billing-enabled GCP project for Vertex AI
+- A Gmail / Google Workspace account with a 16-character **App Password** (for SMTP send & IMAP reply/bounce sync)
+
+### 2. Clone & Install Dependencies
+```powershell
 python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python -m pip check
 ```
 
-Activate the virtual environment:
+### 3. Authenticate Google Cloud Vertex AI via ADC
+Optima Outreach routes **100% of LLM calls through Google Cloud Vertex AI using Application Default Credentials (ADC)** so GCP credits are utilized. Do **not** use Gemini Studio API keys.
 
 ```powershell
-# Windows PowerShell
-.\.venv\Scripts\Activate.ps1
+gcloud auth application-default login
+gcloud auth application-default set-quota-project YOUR_GCP_PROJECT_ID
 ```
 
-```bash
-# macOS/Linux
-source .venv/bin/activate
-```
+### 4. Configure `.env`
+Copy `.env.example` to `.env` and fill in your GCP project, model tiers, and mailbox credentials:
 
-Install the dependencies:
-
-```bash
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-```
-
-## Create the local environment file
-
-Copy `.env.example` to `.env`:
-
-```powershell
-# Windows PowerShell
-Copy-Item .env.example .env
-```
-
-```bash
-# macOS/Linux
-cp .env.example .env
-```
-
-The `.env` file is ignored by Git. Never paste its values into a commit, issue, screenshot, or chat message.
-
-Generate two different random secrets:
-
-```bash
-python -c "import secrets; print(secrets.token_urlsafe(64))"
-python -c "import secrets; print(secrets.token_urlsafe(64))"
-```
-
-Put the first value in `SECRET_KEY` and the second in `MAILBOX_ENCRYPTION_KEY`.
-
-### Minimal local `.env`
-
-```dotenv
-DJANGO_ENV=development
+```ini
 DEBUG=True
-SECRET_KEY=<first-random-value>
-MAILBOX_ENCRYPTION_KEY=<second-random-value>
+DJANGO_ENV=development
+SECRET_KEY=replace-with-a-random-local-secret
 
-ALLOWED_HOSTS=localhost,127.0.0.1,[::1]
-TIME_ZONE=Asia/Kolkata
-DATABASE_URL=sqlite:///db.sqlite3
-DATABASE_SSL_REQUIRE=False
+# Google Cloud Vertex AI (ADC only — no API keys)
+GOOGLE_CLOUD_PROJECT=your-gcp-project-id
+GOOGLE_CLOUD_LOCATION=global
 
-GEMINI_API_KEY=<gemini-api-key>
-GEMINI_MODEL=gemini-2.5-flash
-GEMINI_REQUEST_TIMEOUT_SECONDS=60
-GEMINI_MAX_RETRIES=3
-ALLOW_STATIC_EMAIL_FALLBACK=False
+# Configurable Multi-Tier Gemini Routing
+GEMINI_FRONTIER_MODEL=gemini-4-hydrogen
+GEMINI_MEDIUM_MODEL=gemini-3.8-flash
+GEMINI_LITE_MODEL=gemini-3.5-flash-lite
 
+# Gmail SMTP / IMAP (or configure via My Mailbox in UI)
 EMAIL_HOST=smtp.gmail.com
 EMAIL_PORT=587
 EMAIL_USE_TLS=True
-EMAIL_USE_SSL=False
-SMTP_TIMEOUT_SECONDS=30
-
+EMAIL_HOST_USER=your-email@optima.org.in
+EMAIL_HOST_PASSWORD=your-16-char-app-password
 IMAP_HOST=imap.gmail.com
 IMAP_PORT=993
-IMAP_USE_SSL=True
-IMAP_TIMEOUT_SECONDS=30
 
-CELERY_TASK_ALWAYS_EAGER=True
-CELERY_RESULT_BACKEND=django-db
+# Optima Sponsorship Brochure (Google Drive public link)
+BROCHURE_DRIVE_URL=https://drive.google.com/file/d/YOUR_FILE_ID/view?usp=sharing
 ```
 
-`EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD` can remain blank. Outreach credentials are configured per user inside the application.
+| Tier Variable | Purpose |
+| :--- | :--- |
+| `GEMINI_FRONTIER_MODEL` | Stage 0 initial sponsorship pitches (with live Google Search grounding) & Warm Sponsor priority ranking |
+| `GEMINI_MEDIUM_MODEL` | Sponsor Synergy & Pitch Brief generation for warm leads |
+| `GEMINI_LITE_MODEL` | Follow-ups (Stages 1–3, no web search), batch AI relevancy screening, and batched reply sentiment classification |
 
-## Credential configuration
-
-| Credential | Where it is configured | What it does |
-|---|---|---|
-| Gemini API key | `GEMINI_API_KEY` in `.env` | Generates personalized emails, follow-ups, and reply sentiment; Google Search grounding runs through Gemini |
-| Gmail/Workspace address | **My Mailbox** inside the app | SMTP sender and IMAP inbox identity |
-| Gmail app password | **My Mailbox** inside the app | Authenticates SMTP sending and IMAP reply scanning |
-| Other Google Cloud API key | `GOOGLE_CLOUD_API_KEY` if future code needs it | Reserved for a non-Gemini Google service; currently unused |
-
-The app does not use the Gmail API, so it does not need a Gmail API key or OAuth client for its current mail flow. It uses SMTP and IMAP with an app password.
-
-Using separate restricted keys is recommended. A Gemini/AI Studio key may be limited by its project, enabled API, application restrictions, billing, or quota and should not be treated as a general Google Cloud key.
-
-### Gemini API key
-
-1. Open Google AI Studio and create an API key.
-2. Put it in `.env` as `GEMINI_API_KEY`.
-3. Do not add quotes unless the value genuinely contains spaces.
-4. Restart Django and the Celery worker after changing it.
-
-If the key is managed from Google Cloud, verify that its project and API restrictions allow the Gemini Generative Language API. A `403` generally indicates permissions or restrictions; a `429` generally indicates quota or rate limiting.
-
-### Gmail app password
-
-1. Enable 2-Step Verification on the sender's Google account.
-2. Create a Google app password for mail.
-3. Start the application and sign in.
-4. Open **My Mailbox**.
-5. Enter the sender name, sender role, full mailbox address, and app password.
-
-Use the generated app password, not the account's normal password. Some Google Workspace administrators disable app passwords; in that case the Workspace administrator must permit them or the mail integration must be migrated to OAuth.
-
-Mailbox app passwords are encrypted in the database using `MAILBOX_ENCRYPTION_KEY`. Do not change that encryption key after credentials have been saved. For a deliberate key rotation, keep the previous value in `MAILBOX_ENCRYPTION_OLD_KEYS` until credentials have been rewritten.
-
-## Initialize and run the app
-
-```bash
+### 5. Run Migrations & Start the Local Server
+```powershell
 python manage.py migrate
-python manage.py createsuperuser
 python manage.py runserver
 ```
+Open `http://127.0.0.1:8000/` in your browser.
 
-Open <http://127.0.0.1:8000/> and sign in with the superuser account.
+---
 
-### Safe smoke test
+## Optima Brochure, Logo & Past Sponsors Setup
 
-1. Configure **My Mailbox**.
-2. Open **Templates** and create or review a campaign template.
-3. Add one contact using a controlled test email address.
-4. Keep `ALLOW_STATIC_EMAIL_FALLBACK=False` so a Gemini problem cannot silently send generic mail.
-5. Run the campaign for that single contact.
-6. Open the contact thread and verify the generated body, generation mode, Message-ID, and delivery status.
-7. Reply from the test recipient and run **Scan Replies**.
+1. **Profile Manager (`/profile-manager/`):**
+   - Set your **Sender Name**, **Sender Designation** (e.g., `Core Team | Sponsorship & Marketing`), **Fest Edition** (`Optima 2027`), Email, Phone, and LinkedIn URL.
+   - Paste your public Google Drive Sponsorship Brochure link (`Anyone with the link → Viewer`) and click **Sync Brochure PDF**. The app downloads and caches it to `media/cache/brochure_cached.pdf` and attaches it on Stage 0 emails as `Optima_IITKGP_Association_Proposal.pdf`.
+   - Review or edit the **Optima Fest Core Overview** (~60 words) and the **Past Sponsors & Association Proof Points** cards (with comma-separated industry tags).
+2. **Email Signature Logo:**
+   - Place the Optima logo at `assets/optima_logo.png` (embedded inline as `cid:optima_logo` in the two-column HTML signature; falls back cleanly to `assets/signature_logo.png` if absent).
 
-Do not begin testing with a real bulk contact list.
+---
 
-## Campaign templates
+## Prompt Architecture & Exact File Origins
 
-Application admins can manage templates through **Templates** in the navigation. Django superusers can also use Django Admin.
+All outreach prompts are persisted in SQLite (`PromptTemplate`, track `optima_sponsorship`) and fully editable in **Prompt Studio (`/prompt-studio/`)**. Default seed definitions live in [`outreach/prompt_registry.py`](outreach/prompt_registry.py):
 
-Each campaign includes:
+| Stage | Slug | Default Constant | Source Lines (`outreach/prompt_registry.py`) |
+| :--- | :--- | :--- | :--- |
+| Stage 0: Initial Sponsorship Pitch | `initial_pitch` | `DEFAULT_OPTIMA_SYSTEM_PROMPT` / `DEFAULT_OPTIMA_USER_TEMPLATE` | Lines 14–73 |
+| Stage 1: Follow-up 1 (3 Days) | `followup_1` | `DEFAULT_OPTIMA_FOLLOWUP_1_SYSTEM` / `DEFAULT_OPTIMA_FOLLOWUP_1_USER` | Lines 82–113 |
+| Stage 2: Follow-up 2 (5 Days) | `followup_2` | `DEFAULT_OPTIMA_FOLLOWUP_2_SYSTEM` / `DEFAULT_OPTIMA_FOLLOWUP_2_USER` | Lines 115–146 |
+| Stage 3: Follow-up 3 (9 Days) | `followup_3` | `DEFAULT_OPTIMA_FOLLOWUP_3_SYSTEM` / `DEFAULT_OPTIMA_FOLLOWUP_3_USER` | Lines 148–178 |
 
-- `name`
-- `target_industry` — use `All` for all eligible contacts
-- `subject_template`
-- `email_template`
+**Supporting Modules:**
+- [`outreach/context_engine.py`](outreach/context_engine.py) — 2-Tier Optima Fest Overview & local Past Sponsor tag matcher (`build_tier1_candidate_context`)
+- [`outreach/generator.py`](outreach/generator.py) — Stage 0 Vertex AI generation with Google Search grounding, corporate subject sanitizer (`sanitize_subject_line`), and copy polisher
+- [`outreach/utils/brochure_loader.py`](outreach/utils/brochure_loader.py) — Google Drive Sponsorship Brochure auto-downloader & local PDF cache
+- [`outreach/tasks.py`](outreach/tasks.py) — Campaign dispatch, multi-stage follow-up generation, MIME brochure attachment, inline `cid:optima_logo` signature, and IMAP reply/bounce sync
+- [`outreach/templates/outreach/signature.html`](outreach/templates/outreach/signature.html) & [`signature.txt`](outreach/templates/outreach/signature.txt) — Optima two-column email signature
 
-Supported placeholders include:
+---
 
-```text
-{{first_name}}      {{last_name}}       {{full_name}}
-{{title}}           {{company}}         {{industry}}
-{{keywords}}        {{website}}         {{location}}
-{{sender_name}}     {{sender_role}}      {{sender_email}}
-{{email_body}}
-```
+## Verification & Health Checks
 
-`{{email_body}}` is the insertion point for Gemini-personalized copy. For example:
-
-```text
-Hello {{first_name}},
-
-{{email_body}}
-
-Best regards,
-{{sender_name}}
-{{sender_role}}
-180 Degrees Consulting, IIT Kharagpur
-```
-
-Unknown placeholders are rejected when the template is saved.
-
-## Why messages should no longer all look identical
-
-Each outbound email now has a durable `OutboundEmail` record containing:
-
-- the exact subject and body
-- `Gemini AI`, `Campaign template`, `Built-in template`, or `Generation failed` provenance
-- any Gemini generation error
-- SMTP delivery state and error
-- Message-ID and idempotency key
-- campaign, sender, and recipient snapshots
-
-If Gemini fails and `ALLOW_STATIC_EMAIL_FALLBACK=False`, the application records the failure and does **not** send an email. Static fallback should be enabled only when generic mail is intentionally acceptable.
-
-## Background jobs
-
-For a quick local test:
-
-```dotenv
-CELERY_TASK_ALWAYS_EAGER=True
-```
-
-Campaigns run inside the web process in this mode, so test only one or two contacts.
-
-For normal shared development or production, use Redis and a Celery worker:
-
-```dotenv
-CELERY_TASK_ALWAYS_EAGER=False
-CELERY_BROKER_URL=redis://localhost:6379/0
-CELERY_RESULT_BACKEND=django-db
-```
-
-Then run these in separate terminals:
-
-```bash
-python manage.py runserver
-celery -A cns_app worker --loglevel=info
-```
-
-On Windows, Celery may require a compatible worker pool or a Linux/WSL/Docker environment for reliable production-like operation.
-
-## Verification
-
-Run before pushing or deploying:
-
-```bash
+```powershell
 python manage.py check
-python manage.py makemigrations --check
-python manage.py test
+python -m pip check
 ```
-
-The current suite covers authorization, encrypted mailbox credentials, campaign targeting, personalization provenance, generation failures, idempotency, follow-up scoping, and reply-thread matching.
-
-## Common problems
-
-### Gemini says the key is missing
-
-- Confirm the file is named exactly `.env`, not `.env.txt`.
-- Confirm it is in the repository root beside `manage.py`.
-- Use `GEMINI_API_KEY`, not only `GOOGLE_CLOUD_API_KEY`.
-- Restart Django/Celery after editing `.env`.
-
-### Gemini returns `403`
-
-- Check API and application restrictions on the key.
-- Check that the correct Google project owns the key.
-- Confirm the Gemini Generative Language API is allowed.
-- Do not use a key restricted to a different Google API.
-
-### Gemini returns `429`
-
-- Check the project's Gemini quota and billing tier.
-- Reduce campaign size and retry later.
-- The app already uses bounded retries; repeated failures are recorded without sending generic mail.
-
-### Gmail authentication fails
-
-- Use an app password rather than the normal Google password.
-- Confirm 2-Step Verification is enabled.
-- Remove spaces copied into the app password.
-- Check whether the Workspace administrator permits app passwords and SMTP/IMAP.
-
-### Campaign remains queued or does not start
-
-- For local testing, set `CELERY_TASK_ALWAYS_EAGER=True`.
-- Otherwise confirm Redis and the Celery worker are running.
-
-## GitHub safety checklist
-
-Before pushing:
-
-```bash
-git status
-git diff --check
-```
-
-Confirm that none of these are staged:
-
-- `.env`
-- `db.sqlite3`
-- real Apollo/contact exports
-- generated email JSON files
-- mailbox credentials
-
-The repository contains `apollo_contacts.example.csv` with fake data. Use that only to verify the import format.

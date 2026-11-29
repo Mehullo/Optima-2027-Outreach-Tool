@@ -22,7 +22,7 @@
       <div class="card-body p-4">
 
         <!-- Client info summary -->
-        <div class="bg-light rounded p-3 mb-4 small">
+        <div class="optima-card rounded p-3 mb-4 small">
           <div class="row g-1">
             <div class="col-sm-4 text-muted fw-semibold">Company</div>
             <div class="col-sm-8 fw-bold">{{ client.company_name }}</div>
@@ -40,8 +40,10 @@
                 <span class="badge text-bg-success">Meeting Set</span>
               {% elif client.status == "Rejected" %}
                 <span class="badge text-bg-danger">Rejected</span>
+              {% elif client.status == "Bounced" or client.status == "Bounced / Undeliverable" %}
+                <span class="badge text-bg-danger" style="background-color: #dc2626 !important;"><i class="bi bi-slash-circle-fill me-1"></i>⛔ Bounced</span>
               {% else %}
-                <span class="badge text-bg-light border">{{ client.status }}</span>
+                <span class="badge text-optima-card border">{{ client.status }}</span>
               {% endif %}
             </div>
           </div>

@@ -1,13 +1,13 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block title %}CNS Outreach{% endblock %}</title>
+  <title>{% block title %}Optima 2027 Outreach — IIT Kharagpur{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link
     href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
     rel="stylesheet"
@@ -18,24 +18,23 @@
     rel="stylesheet"
     href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
   />
-  <link rel="stylesheet" href="{% static 'outreach/css/app.css' %}">
+  <link rel="stylesheet" href="{% static 'outreach/css/app.css' %}?v=optima2027">
+  <meta name="csrf-token" content="{{ csrf_token }}">
   {% block extra_head %}{% endblock %}
 </head>
 <body>
   <div class="app-backdrop"></div>
 
   <div class="app-shell">
-    <nav class="navbar navbar-expand-lg navbar-dark app-navbar">
+    <nav class="navbar navbar-expand-lg navbar-dark app-navbar" style="position: relative; z-index: 1050;">
       <div class="container-fluid px-3 px-lg-4">
-        <a class="navbar-brand" href="{% url 'outreach:dashboard' %}">
-          <img
-            src="{% static 'outreach/images/180dc_logo_night_mode.png' %}"
-            alt="180 Degrees Consulting IIT Kharagpur"
-            class="brand-mark"
-          >
+        <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'outreach:dashboard' %}">
+          <span class="brand-mark">
+            <i class="bi bi-infinity fs-5"></i>
+          </span>
           <span class="brand-copy">
-            <span class="brand-title">Client Outreach</span>
-            <span class="brand-subtitle">Command Center · 180DC IIT KGP</span>
+            <span class="brand-title">OPTIMA <span style="color: #FF6B00;">2027</span> <span class="text-white-50 fw-semibold" style="font-size: 0.78rem;">/ OUTREACH</span></span>
+            <span class="brand-subtitle">ISE SOCIETY · IIT KHARAGPUR</span>
           </span>
         </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
@@ -44,7 +43,7 @@
           <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="mainNav">
-          <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+          <ul class="navbar-nav mx-auto mb-2 mb-lg-0" style="gap: 1.25rem; align-items: center;">
             <li class="nav-item">
               <a class="nav-link {% block nav_dashboard %}{% endblock %}"
                  href="{% url 'outreach:dashboard' %}">
@@ -52,72 +51,65 @@
               </a>
             </li>
             <li class="nav-item">
-              <a class="nav-link {% block nav_import %}{% endblock %}"
-                 href="{% url 'outreach:import_contacts' %}">
-                <i class="bi bi-file-earmark-arrow-up me-1"></i>Import Contacts
-              </a>
-            </li>
-            <li class="nav-item">
-              <a class="nav-link {% block nav_add %}{% endblock %}"
-                 href="{% url 'outreach:add_contact' %}">
-                <i class="bi bi-person-plus me-1"></i>Add Contact
-              </a>
-            </li>
-            <li class="nav-item">
-              <a class="nav-link {% block nav_scan %}{% endblock %}"
-                 href="{% url 'outreach:scan_replies' %}">
-                <i class="bi bi-inbox me-1"></i>Scan Replies
-              </a>
-            </li>
-            <li class="nav-item">
               <a class="nav-link {% block nav_followups %}{% endblock %}"
-                 href="{% url 'outreach:run_followups' %}">
-                <i class="bi bi-arrow-repeat me-1"></i>Follow-ups
+                 href="{% url 'outreach:followup_queue' %}">
+                <i class="bi bi-arrow-repeat me-1"></i>Follow-up Queue
               </a>
             </li>
             <li class="nav-item">
-              <a class="nav-link {% block nav_mailbox %}{% endblock %}"
-                 href="{% url 'outreach:mailbox_settings' %}">
-                <i class="bi bi-envelope-gear me-1"></i>My Mailbox
-              </a>
-            </li>
-            {% if user.is_authenticated %}
-            {% if user.is_superuser or user.profile.role == 'Admin' %}
-            <li class="nav-item">
-              <a class="nav-link {% block nav_campaigns %}{% endblock %}"
-                 href="{% url 'outreach:campaign_list' %}">
-                <i class="bi bi-file-earmark-text me-1"></i>Templates
+              <a class="nav-link {% block nav_interested_leads %}{% endblock %}"
+                 href="{% url 'outreach:interested_leads' %}">
+                🤝 Warm Sponsors (<span id="navWarmLeadsCount">{{ warm_leads_count|default:0 }}</span>)
               </a>
             </li>
             <li class="nav-item">
-              <a class="nav-link {% block nav_team %}{% endblock %}"
-                 href="{% url 'outreach:team_list' %}">
-                <i class="bi bi-people me-1"></i>Team
+              <a class="nav-link {% block nav_prompt_studio %}{% endblock %}"
+                 href="{% url 'outreach:prompt_studio' %}">
+                <i class="bi bi-cpu me-1"></i>Prompt Studio
               </a>
             </li>
             <li class="nav-item">
-              <a class="nav-link {% block nav_leaderboard %}{% endblock %}"
-                 href="{% url 'outreach:leaderboard' %}">
-                <i class="bi bi-trophy me-1"></i>Leaderboard
+              <a class="nav-link {% block nav_profile_manager %}{% endblock %}"
+                 href="{% url 'outreach:profile_manager' %}">
+                <i class="bi bi-award me-1"></i>Fest Profile
               </a>
             </li>
-            {% endif %}
-            {% endif %}
+            <li class="nav-item dropdown position-relative">
+              <a class="nav-link dropdown-toggle {% block nav_more %}{% endblock %}"
+                 href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="bi bi-grid me-1"></i>Actions
+              </a>
+              <ul class="dropdown-menu dropdown-menu-dark shadow border-0 rounded-3 mt-2" style="position: absolute; z-index: 1100;">
+                <li>
+                  <a class="dropdown-item py-2 px-3" href="{% url 'outreach:add_contact' %}">
+                    <i class="bi bi-person-plus me-2 text-success"></i>Add Target
+                  </a>
+                </li>
+                <li>
+                  <a class="dropdown-item py-2 px-3" href="{% url 'outreach:import_contacts' %}">
+                    <i class="bi bi-file-earmark-arrow-up me-2 text-info"></i>Import Targets
+                  </a>
+                </li>
+                <li><hr class="dropdown-divider border-secondary opacity-50"></li>
+                <li>
+                  <a class="dropdown-item py-2 px-3" href="{% url 'outreach:campaign_list' %}">
+                    <i class="bi bi-file-earmark-text me-2"></i>Email Templates
+                  </a>
+                </li>
+                <li>
+                  <a class="dropdown-item py-2 px-3" href="{% url 'outreach:mailbox_settings' %}">
+                    <i class="bi bi-envelope-gear me-2"></i>Mailbox Settings
+                  </a>
+                </li>
+              </ul>
+            </li>
           </ul>
-          {% if user.is_authenticated %}
-          <div class="d-flex align-items-center gap-3 mt-3 mt-lg-0">
-            <span class="user-chip">
-              <i class="bi bi-person-circle"></i>
-              {{ user.get_full_name|default:user.username }}
+          <div class="d-flex align-items-center gap-2 mt-3 mt-lg-0 flex-shrink-0">
+            <span class="badge text-bg-dark border border-secondary px-3 py-2 rounded-pill d-inline-flex align-items-center gap-2">
+              <span class="rounded-circle bg-success" style="width: 8px; height: 8px;"></span>
+              <span>Local Mode</span>
             </span>
-            <form method="post" action="{% url 'logout' %}" class="m-0">
-              {% csrf_token %}
-              <button type="submit" class="btn btn-outline-light rounded-pill px-3">
-                <i class="bi bi-box-arrow-right me-1"></i>Logout
-              </button>
-            </form>
           </div>
-          {% endif %}
         </div>
       </div>
     </nav>
@@ -128,7 +120,7 @@
           {% for message in messages %}
             <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
               {{ message }}
-              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+              <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
           {% endfor %}
         </div>
@@ -136,7 +128,14 @@
 
       {% block content %}{% endblock %}
     </main>
+
+    <footer id="author-attribution" class="text-center py-3 mt-4 border-top" style="border-color: rgba(255, 255, 255, 0.08) !important; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: #94A3B8;">
+      OPTIMA OUTREACH ENGINE &nbsp;·&nbsp; ARCHITECTED &amp; BUILT BY
+      <span style="color: #FF6B00; font-weight: 600;">MEHUL GOEL</span>
+    </footer>
   </div>
+
+  {% block modals %}{% endblock %}
 
   <script
     src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
